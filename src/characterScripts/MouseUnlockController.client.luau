@@ -17,6 +17,9 @@ local UI_SCREEN_NAMES = {
 	"CreditsInteractiveGui",
 }
 
+local existingCursor = playerGui:FindFirstChild("CustomDiamondCursorGui")
+if existingCursor then existingCursor:Destroy() end
+
 -- Создаём единый кастомный курсор-ромб (как в инвентаре) поверх всех интерфейсов
 local cursorGui = Instance.new("ScreenGui")
 cursorGui.Name = "CustomDiamondCursorGui"
@@ -75,4 +78,20 @@ RunService:BindToRenderStep("GlobalMouseUnlockOverride", Enum.RenderPriority.Las
 	else
 		cursorGui.Enabled = false
 	end
+end)
+
+-- StarterCharacterScripts runs again for every character; do not retain old GUIs/bindings.
+local cleaned = false
+local function cleanup()
+	if cleaned then return end
+	cleaned = true
+	if playerGui:FindFirstChild("CustomDiamondCursorGui") == cursorGui then
+		RunService:UnbindFromRenderStep("GlobalMouseUnlockOverride")
+	end
+	cursorGui:Destroy()
+end
+script.Destroying:Connect(cleanup)
+local character = script.Parent
+character.AncestryChanged:Connect(function(_: Instance, parent: Instance?)
+	if not parent then cleanup() end
 end)

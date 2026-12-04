@@ -1,12 +1,15 @@
 --!strict
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
+local Players = game:GetService("Players")
+
+local player = Players.LocalPlayer
 
 local MovementSystem = {}
 MovementSystem.__index = MovementSystem
 
 -- ============================================================================
--- ТАКТИЧЕСКИЕ НАСТРОЙКИ ДВИЖЕНИЯ (Строго по HELLMET: Slow Walk / Walk / Sprint)
+-- ТАКТИЧЕСКИЕ НАСТРОЙКИ ПРОЕКТА (Slow Walk / Walk / Sprint)
 -- ============================================================================
 local SPEED_STEALTH = 5.5 -- Тихий шаг на LeftControl (Toggle Slow Walk, бесшумный)
 local SPEED_WALK = 10.5 -- Базовый тактический шаг
@@ -35,6 +38,11 @@ export type MovementSystemInstance = {
 	_targetSpeed: number,
 	_currentSpeed: number,
 	_footstepSound: Sound?,
+	_savedSoundVolume: number,
+	_savedSoundSpeed: number,
+	_savedWalkSpeed: number,
+	_destroyed: boolean,
+	_updateAnimationPlayback: (self: MovementSystemInstance, horizontalSpeed: number) -> (),
 	InitAnimations: (self: MovementSystemInstance, animIds: { Stealth: string, Walk: string, Run: string }) -> (),
 	SetState: (self: MovementSystemInstance, newState: MovementState) -> (),
 	Destroy: (self: MovementSystemInstance) -> (),
@@ -58,12 +66,14 @@ local function loadAnim(animator: Animator, assetId: string): AnimationTrack?
 		return animator:LoadAnimation(anim)
 	end)
 
+	anim:Destroy()
+
 	if success and track then
 		track.Priority = Enum.AnimationPriority.Movement
 		track.Looped = true
 		return track
 	else
-		warn("MovementSystem: Не удалось загрузить анимацию: " .. anim.AnimationId)
+		warn("MovementSystem: Не удалось загрузить анимацию: " .. assetId)
 		return nil
 	end
 end
@@ -91,6 +101,10 @@ function MovementSystem.new(character: Model): MovementSystemInstance
 		_targetSpeed = SPEED_WALK,
 		_currentSpeed = SPEED_WALK,
 		_footstepSound = runningSound,
+		_savedSoundVolume = if runningSound then runningSound.Volume else 0,
+		_savedSoundSpeed = if runningSound then runningSound.PlaybackSpeed else 1,
+		_savedWalkSpeed = humanoid.WalkSpeed,
+		_destroyed = false,
 	}, MovementSystem) :: any
 
 	humanoid.WalkSpeed = SPEED_WALK
@@ -99,15 +113,61 @@ function MovementSystem.new(character: Model): MovementSystemInstance
 	character:SetAttribute("IsSlowWalking", false)
 	character:SetAttribute("NoiseRadius", 0)
 
-	-- Управление точно как в HELLMET:
+	local function movementLocked(): boolean
+		return player:GetAttribute("CanMove") == false
+			or character:GetAttribute("CanMove") == false
+			or (player:GetAttribute("InCutscene") == true
+				and player:GetAttribute("ActiveCutsceneCanMove") ~= true)
+	end
+
+	local function inputBlocked(): boolean
+		return self._destroyed or humanoid.Health <= 0
+			or movementLocked()
+			or player:GetAttribute("UIOverlayOpen") == true
+			or player:GetAttribute("InCutscene") == true
+			or UserInputService:GetFocusedTextBox() ~= nil
+	end
+
+	local function sprintBlocked(): boolean
+		return inputBlocked() or character:GetAttribute("PointShooting") == true
+			or character:GetAttribute("MeleeBlocking") == true
+	end
+
+	local function cancelSprint()
+		if self.CurrentState == "Run" then
+			self:SetState(if self.SlowWalkToggled then "Stealth" else "Walk")
+		end
+	end
+
+	for _, attribute in ipairs({ "UIOverlayOpen", "InCutscene", "CanMove" }) do
+		table.insert(self._connections, player:GetAttributeChangedSignal(attribute):Connect(function()
+			if inputBlocked() then
+				cancelSprint()
+			end
+		end))
+	end
+	table.insert(self._connections, UserInputService.WindowFocusReleased:Connect(cancelSprint))
+	table.insert(self._connections, humanoid.Died:Connect(function()
+		self:Destroy()
+	end))
+	table.insert(self._connections, character.AncestryChanged:Connect(function(_: Instance, parent: Instance?)
+		if not parent then
+			self:Destroy()
+		end
+	end))
+
+	-- Управление проекта:
 	-- LeftControl = переключение тихого шага (Toggle Slow Walk)
 	-- LeftShift = спринт при удержании (Hold Sprint)
 	table.insert(self._connections, UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
-		if gameProcessed then
+		if gameProcessed or inputBlocked() then
 			return
 		end
 
 		if input.KeyCode == Enum.KeyCode.LeftShift then
+			if sprintBlocked() then
+				return
+			end
 			-- При начале спринта сбрасываем режим тихого шага
 			self.SlowWalkToggled = false
 			self:SetState("Run")
@@ -130,14 +190,30 @@ function MovementSystem.new(character: Model): MovementSystemInstance
 
 	-- Покадровый цикл скорости, направленного модификатора, звука шагов и анимации
 	self._renderConn = RunService.RenderStepped:Connect(function(dt: number)
+		if self._destroyed then
+			return
+		end
 		if not self.Character.Parent or self.Humanoid.Health <= 0 then
+			self:Destroy()
 			return
 		end
 
-		-- Если внешняя система (например, прицеливание или стрельба) принудительно сбросила спринт
-		if self.CurrentState == "Run" and self.Character:GetAttribute("ForceStopSprint") then
+		-- Consume one-shot requests even when already walking; otherwise they
+		-- would unexpectedly cancel a later sprint.
+		local forceStop = self.Character:GetAttribute("ForceStopSprint") == true
+		if forceStop then
 			self.Character:SetAttribute("ForceStopSprint", nil)
-			self:SetState(if self.SlowWalkToggled then "Stealth" else "Walk")
+		end
+		if forceStop or sprintBlocked() then
+			cancelSprint()
+		end
+
+		if movementLocked() then
+			self._currentSpeed = 0
+			self.Humanoid.WalkSpeed = 0
+			self.Character:SetAttribute("NoiseRadius", 0)
+			self:_updateAnimationPlayback(0)
+			return
 		end
 
 		local moveDir = self.Humanoid.MoveDirection
@@ -160,11 +236,13 @@ function MovementSystem.new(character: Model): MovementSystemInstance
 			end
 		end
 
-		self._currentSpeed += (effectiveTarget - self._currentSpeed) * math.clamp(dt * ACCEL_SMOOTHNESS, 0, 1)
+		self._currentSpeed += (effectiveTarget - self._currentSpeed) * (1 - math.exp(-ACCEL_SMOOTHNESS * dt))
 		self.Humanoid.WalkSpeed = self._currentSpeed
 
 		local actualVelocity = Vector3.new(hrp.AssemblyLinearVelocity.X, 0, hrp.AssemblyLinearVelocity.Z).Magnitude
-		local actuallyMoving = actualVelocity > 0.6
+		local grounded = self.Humanoid.FloorMaterial ~= Enum.Material.Air
+			and not self.Humanoid.Sit
+		local actuallyMoving = actualVelocity > 0.6 and isMoving and grounded
 
 		-- Расчёт текущего шума шагов и громкости звука ходьбы
 		local currentNoise = 0
@@ -179,6 +257,15 @@ function MovementSystem.new(character: Model): MovementSystemInstance
 		end
 		self.Character:SetAttribute("NoiseRadius", currentNoise)
 
+		-- Roblox's Running sound can appear after this controller is created.
+		if not self._footstepSound or not self._footstepSound.Parent then
+			local sound = hrp:FindFirstChild("Running")
+			if sound and sound:IsA("Sound") then
+				self._footstepSound = sound
+				self._savedSoundVolume = sound.Volume
+				self._savedSoundSpeed = sound.PlaybackSpeed
+			end
+		end
 		if self._footstepSound and self._footstepSound.Parent then
 			if self.CurrentState == "Stealth" then
 				self._footstepSound.Volume = 0 -- Полная тишина при Slow Walk
@@ -191,13 +278,16 @@ function MovementSystem.new(character: Model): MovementSystemInstance
 			end
 		end
 
-		self:_updateAnimationPlayback(actualVelocity)
+		self:_updateAnimationPlayback(if actuallyMoving then actualVelocity else 0)
 	end)
 
 	return self
 end
 
 function MovementSystem:InitAnimations(animIds: { Stealth: string, Walk: string, Run: string })
+	if self._destroyed then
+		return
+	end
 	for _, track in pairs(self.Animations) do
 		if track then
 			track:Stop(0)
@@ -218,7 +308,7 @@ function MovementSystem:InitAnimations(animIds: { Stealth: string, Walk: string,
 end
 
 function MovementSystem:SetState(newState: MovementState)
-	if self.CurrentState == newState then
+	if self._destroyed or self.CurrentState == newState then
 		return
 	end
 
@@ -266,6 +356,10 @@ function MovementSystem:_updateAnimationPlayback(horizontalSpeed: number)
 end
 
 function MovementSystem:Destroy()
+	if self._destroyed then
+		return
+	end
+	self._destroyed = true
 	if self._renderConn then
 		self._renderConn:Disconnect()
 		self._renderConn = nil
@@ -283,6 +377,21 @@ function MovementSystem:Destroy()
 		end
 	end
 	table.clear(self.Animations)
+	self.Character:SetAttribute("MovementState", nil)
+	self.Character:SetAttribute("IsSprinting", nil)
+	self.Character:SetAttribute("IsSlowWalking", nil)
+	self.Character:SetAttribute("NoiseRadius", nil)
+	self.Character:SetAttribute("ForceStopSprint", nil)
+	if self._footstepSound and self._footstepSound.Parent then
+		self._footstepSound.Volume = self._savedSoundVolume
+		self._footstepSound.PlaybackSpeed = self._savedSoundSpeed
+	end
+	-- Do not undo an active scene/server movement lock during teardown.
+	if self.Humanoid.Health > 0 and player:GetAttribute("CanMove") ~= false
+		and self.Character:GetAttribute("CanMove") ~= false
+		and player:GetAttribute("InCutscene") ~= true then
+		self.Humanoid.WalkSpeed = self._savedWalkSpeed
+	end
 end
 
 return MovementSystem

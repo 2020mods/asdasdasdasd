@@ -65,7 +65,7 @@ local selectedCatIdx: number? = nil
 local connections: { RBXScriptConnection } = {}
 local renderConn: RBXScriptConnection? = nil
 local gestureCommEvent: RemoteEvent? = nil
-local lastLocalSendTime = 0
+local lastLocalSendTime = -math.huge
 local lastHoveredTargetUnit: Model? = nil
 
 local function resolveCallsign(targetPlayer: Player?, fallback: string?): string
@@ -291,7 +291,7 @@ function GestureComms.ShowTranslationLine(speakerCallsign: string, phrase: strin
 	lbl.Size = UDim2.new(1, -16, 1, 0)
 	lbl.BackgroundTransparency = 1
 	lbl.Font = Enum.Font.RobotoMono
-	lbl.Text = string.format("%s: %s", string.upper(speakerCallsign), phrase)
+	lbl.Text = string.format("[TACTICAL] %s: %s [QPC]", string.upper(speakerCallsign), phrase)
 	lbl.TextColor3 = WHITE
 	lbl.TextXAlignment = Enum.TextXAlignment.Left
 	lbl.TextYAlignment = Enum.TextYAlignment.Center
@@ -689,15 +689,14 @@ function GestureComms.Init(player: Player)
 			callsign: string,
 			gestureId: string,
 			targetPos: Vector3?,
-			targetUnitName: string?
+			targetUnitName: string?,
+			filteredPhrase: string?
 		)
 			local gestureData = Config.GetQPCGesture(gestureId)
 			if not gestureData then return end
 			local displayCallsign = resolveCallsign(senderPlayer, callsign)
-			local addresseeTag = if typeof(targetUnitName) == "string" and targetUnitName ~= ""
-				then ("[" .. string.upper(targetUnitName) .. "] ")
-				else ""
-			GestureComms.ShowTranslationLine(displayCallsign, addresseeTag .. gestureData.Phrase)
+			if typeof(filteredPhrase) ~= "string" then return end
+			GestureComms.ShowTranslationLine(displayCallsign, filteredPhrase)
 			if senderPlayer and senderPlayer ~= player and senderPlayer.Character then
 				local char = senderPlayer.Character
 				char:SetAttribute("QPCPrepRoot", nil)

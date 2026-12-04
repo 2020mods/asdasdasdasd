@@ -1,6 +1,6 @@
 --!strict
+-- QPC gesture selection, target locking, and tactical preset display.
 -- GestureComms (HELLMET-style 2-column QPC tactical hand-signal terminal + dynamic tactical reticle).
--- Расположение: ReplicatedStorage > Modules > Client > GestureComms
 
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
@@ -33,9 +33,9 @@ local NUMBER_KEYS: { [Enum.KeyCode]: number } = {
 }
 
 local CATEGORY_RETICLE_ANGLES: { [number]: number } = {
-	[1] = -45, -- 1. Question -> поворот на бок влево
-	[2] = 45,  -- 2. Point    -> поворот на бок вправо
-	[3] = 135, -- 3. Command  -> поворот на бок вниз-вправо
+	[1] = -45,
+	[2] = 45,
+	[3] = 135,
 }
 
 local SUBOPTION_RETICLE_OFFSETS: { [number]: number } = {

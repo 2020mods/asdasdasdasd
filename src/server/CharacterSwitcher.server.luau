@@ -1,8 +1,5 @@
 --!strict
--- CharacterSwitcher: серверный переключатель моделей персонажей (GHOST / FEAR / EGO)
--- из ReplicatedStorage.Characters. Срабатывает строго по выбору игрока в Setup (SelectCharacter)
--- и при респавнах после завершения Setup, не ломая первичный спавн в MainMenu.
--- Расположение: ServerScriptService > CharacterSwitcher
+-- Server-side callsign rig selection and character replacement.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -50,7 +47,7 @@ end
 local function getCharacterTemplate(callsign: string): Model?
 	local charsFolder = ReplicatedStorage:FindFirstChild(CHARACTERS_FOLDER_NAME)
 	if not (charsFolder and charsFolder:IsA("Folder")) then
-		warn("[CharacterSwitcher] Папка ReplicatedStorage.Characters не найдена!")
+		warn("[CharacterSwitcher] ReplicatedStorage.Characters folder was not found!")
 		return nil
 	end
 
@@ -92,7 +89,6 @@ local function equipCharacterModel(player: Player, callsign: string)
 
 	isSwitching[player] = true
 
-	-- Сохраняем позицию спавна и предметы из Backpack / рук
 	local spawnCFrame: CFrame? = nil
 	local heldTools: { Tool } = {}
 	if oldChar then
@@ -120,7 +116,6 @@ local function equipCharacterModel(player: Player, callsign: string)
 	newChar:SetAttribute("AppliedCallsignRig", callsign)
 	newChar:SetAttribute("Callsign", callsign)
 
-	-- Удаляем встроенный скрипт Animate из модели персонажа
 	local defaultAnimate = newChar:FindFirstChild("Animate")
 	if defaultAnimate then
 		defaultAnimate:Destroy()
@@ -170,7 +165,6 @@ if selectCharacterEvent then
 end
 
 local function onPlayerAdded(player: Player)
-	-- При респавне (после того как игрок уже выбрал персонажа в Setup) сразу выдаём его модель
 	player.CharacterAdded:Connect(function(character: Model)
 		if isSwitching[player] then
 			return

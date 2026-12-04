@@ -1,4 +1,5 @@
 --!strict
+-- Helmet camera lifecycle and interaction target queries.
 local Workspace = game:GetService("Workspace")
 local UserInputService = game:GetService("UserInputService")
 local Players = game:GetService("Players")
@@ -43,7 +44,7 @@ function CameraManager.new(character: Model): CameraManager
 		tracker.Enabled = true
 		self.TrackerScript = tracker
 	else
-		warn("[CameraManager] Локальный скрипт не найден в персонаже:", TRACKER_SCRIPT_NAME)
+		warn("[CameraManager] LocalScript was not found in the character:", TRACKER_SCRIPT_NAME)
 		self.TrackerScript = nil
 	end
 
@@ -81,7 +82,6 @@ function CameraManager.CheckInteractionTarget(self: CameraManager): (Instance?, 
 				return current, hitPart
 			end
 
-			-- Поддержка моделей (например, стул ChairA1), у которых атрибуты Interactable лежат на внутреннем Seat
 			local seat = current:FindFirstChildWhichIsA("Seat", true)
 			if seat and seat:GetAttribute("Interactable") == true then
 				return seat, seat
@@ -90,7 +90,6 @@ function CameraManager.CheckInteractionTarget(self: CameraManager): (Instance?, 
 		current = current.Parent
 	end
 
-	-- Поддержка одиночных интерактивных партов (Part / Seat с Interactable = true)
 	if hitPart:GetAttribute("Interactable") == true then
 		return hitPart, hitPart
 	end
@@ -102,7 +101,6 @@ function CameraManager.Update(self: CameraManager, _dt: number): (string, number
 	local localPlayer = Players.LocalPlayer
 	local inCutscene = localPlayer and localPlayer:GetAttribute("InCutscene") == true
 
-	-- Если камера отобрана SceneManager (идёт катсцена) — не включаем HelmetCamTracker и не перебиваем курсор
 	if inCutscene then
 		return self.Mode, self.Pitch, nil, nil
 	end

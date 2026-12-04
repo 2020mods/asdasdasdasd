@@ -1,8 +1,5 @@
 --!strict
--- ViewModelController: клиентский R6 ViewModel, привязанный напрямую к Torso персонажа.
--- Не зависит от позиции и оффсета камеры — при любой настройке камеры голова и руки
--- остаются строго на плечах тела.
--- Расположение: StarterPlayer > StarterCharacterScripts > ViewModelController
+-- Body-anchored R6 viewmodel: synchronize appearance, equipment, and joint poses.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -24,7 +21,6 @@ local charNeck = charTorso:WaitForChild("Neck") :: Motor6D
 local camera = Workspace.CurrentCamera :: Camera
 
 -- ============================================================================
--- НАСТРОЙКИ VIEWMODEL (Независимо от камеры, строго по телу)
 -- ============================================================================
 local VIEWMODEL_TEMPLATE_NAME = "ViewModel"
 local RENDER_BIND_NAME = "HellmetViewModelSync"
@@ -267,7 +263,7 @@ local function init()
 
 	local template = ReplicatedStorage:FindFirstChild(VIEWMODEL_TEMPLATE_NAME)
 	if not (template and template:IsA("Model")) then
-		warn("[ViewModelController] Модель 'ViewModel' не найдена в ReplicatedStorage!")
+		warn("[ViewModelController] Model 'ViewModel' was not found in ReplicatedStorage!")
 		return
 	end
 
@@ -290,7 +286,7 @@ local function init()
 		and torso and torso:IsA("BasePart")
 		and rArm and rArm:IsA("BasePart")
 		and lArm and lArm:IsA("BasePart")) then
-		warn("[ViewModelController] В ViewModel отсутствуют базовые парты R6 (HumanoidRootPart/Torso/Arms)!")
+		warn("[ViewModelController] ViewModel is missing required R6 parts (HumanoidRootPart/Torso/Arms)!")
 		vm:Destroy()
 		return
 	end
@@ -352,7 +348,6 @@ local function init()
 		attachWeaponToViewModel(currentWorldTool)
 	end
 	local charRootJoint = hrp:FindFirstChild("RootJoint") :: Motor6D?
-	-- ViewModel привязан напрямую к телу персонажа (Last + 1, сразу после обновления суставов)
 	RunService:BindToRenderStep(RENDER_BIND_NAME, Enum.RenderPriority.Last.Value + 1, function()
 		if not viewModel or not vmRoot or not character.Parent then
 			return
@@ -373,8 +368,6 @@ local function init()
 			end
 		end
 		hideLocalWorldUpperBody()
-		-- Привязываем корень ViewModel строго к мировому телу (hrp + RootJoint),
-		-- чтобы положение камеры никак не влияло на позицию рук и головы
 		vmRoot.CFrame = hrp.CFrame
 		if vmRootJoint and charRootJoint then
 			vmRootJoint.C0 = charRootJoint.C0

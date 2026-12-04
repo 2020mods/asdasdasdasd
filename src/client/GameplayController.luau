@@ -1,8 +1,5 @@
 --!strict
--- GameplayController: основной цикл камеры, хват оружия, рукопашный бой, дотяг при взаимодействии
--- и двухфазная процедурная кинематика тактических жестов QPC (OPEN, Question, Point, Command) для R6.
--- Адаптировано под HELLMET-риг (анатомические пивоты плеч + компенсация наклона RootJoint).
--- Расположение: ReplicatedStorage > Modules > Client > GameplayController
+-- Procedural weapon grip, melee poses, interaction reach, and QPC gestures.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -24,30 +21,24 @@ local BOB_AMPLITUDE_X = 0.1
 local CUSTOM_ANIM_GRACE = 0.15
 local WALK_ANIM_ID = Config.CustomWalkAnimId
 
--- Доля вертикального угла (Pitch), которую отрабатывают руки поверх наклона корпуса (RootJoint = 0.28)
 local ARM_LOCAL_PITCH_SHARE = 0.72
 local MIN_ARM_PITCH = math.rad(-54)
 local MAX_ARM_PITCH = math.rad(54)
 
--- Лёгкое сопровождение взгляда шеи (AimYaw) плечами в пределах мёртвой зоны
 local ARM_NECK_YAW_FOLLOW = 0.22
 
--- Микродёргание правой руки при удержании пистолета одной рукой (1-3 пикселя)
 local ONE_HAND_TWITCH_INTERVAL = 0.14
 local ONE_HAND_TWITCH_ANGLE = math.rad(0.42)
 
--- Тайминги удара кулаком
 local MELEE_PUNCH_OUT_TIME = 0.11
 local MELEE_PUNCH_RETURN_TIME = 0.21
 local MELEE_PUNCH_TOTAL = MELEE_PUNCH_OUT_TIME + MELEE_PUNCH_RETURN_TIME
 
--- Тактильные тайминги (плавный вес руки в экипировке)
 local REACH_OUT_TIME = 0.20
 local REACH_HOLD_TIME = 0.16
 local REACH_RETURN_TIME = 0.26
 local REACH_TOTAL_TIME = REACH_OUT_TIME + REACH_HOLD_TIME + REACH_RETURN_TIME
 
--- Длительность кивка вниз-вверх при выборе пункта 1 (Question)
 local QUESTION_NOD_DURATION = 0.28
 
 local GameplayController = {}
@@ -63,7 +54,6 @@ local lastCustomAnimTime = 0
 local bobTick = 0
 local currentPitch = 0
 
--- Состояние хвата, горизонтальной инерции, микродёргания руки и отдачи
 local lastTorsoYaw = 0
 local armSwayYaw = 0
 local armSwayPitch = 0
@@ -74,7 +64,6 @@ local aimGripAlpha = 0
 local inspectAlpha = 0
 local reloadAlpha = 0
 
--- Состояние рукопашного боя (кулаки)
 local blockAlpha = 0
 local chargeAlpha = 0
 local lastMeleeStamp = 0
@@ -107,7 +96,6 @@ local reachState: ReachAnimState = {
 	SmoothPress = 0,
 }
 
--- Состояние двухфазной кинематики жестов QPC
 type QPCAnimState = {
 	PrepBlend: number,
 	CurrentPrepKey: string,
@@ -197,27 +185,22 @@ local function computeReachShoulderC0(
 	return baseC0:Lerp(targetC0, alpha)
 end
 
--- Вычисляет целевой CFrame левой руки для конкретной позы подготовки QPC
 local function getQPCPrepPoseC0(originalLeftC0: CFrame, prepKey: string, nodAngle: number): CFrame
-	-- 1. OPEN: меню открыто -> рука сразу поднята вверх в стойку внимания
 	local raisedUpC0 = CFrame.new(originalLeftC0.Position + Vector3.new(-0.04, 0.14, -0.06))
 		* CFrame.Angles(0, math.rad(-90), 0)
 		* CFrame.Angles(math.rad(-8), math.rad(6), math.rad(-168))
 
 	if prepKey == "QUESTION" then
-		-- 2. QUESTION (1): рука остаётся наверху, но делает лёгкий кивок вниз и возвращается вверх
 		return CFrame.new(originalLeftC0.Position + Vector3.new(-0.04, 0.14 - nodAngle * 0.12, -0.06 - nodAngle * 0.06))
 			* CFrame.Angles(0, math.rad(-90), 0)
 			* CFrame.Angles(math.rad(-8), math.rad(6), math.rad(-168) + nodAngle)
 
 	elseif prepKey == "POINT" then
-		-- 3. POINT (2): рука уходит влево (от себя в сторону)
 		return CFrame.new(originalLeftC0.Position + Vector3.new(-0.18, 0.02, -0.06))
 			* CFrame.Angles(0, math.rad(-90), 0)
 			* CFrame.Angles(math.rad(-68), math.rad(14), math.rad(-86))
 
 	elseif prepKey == "COMMAND" then
-		-- 4. COMMAND (3): рука опускается наполовину и прижимается к торсу
 		return CFrame.new(originalLeftC0.Position + Vector3.new(0.22, -0.08, -0.18))
 			* CFrame.Angles(0, math.rad(-90), 0)
 			* CFrame.Angles(math.rad(64), math.rad(-26), math.rad(-48))
@@ -226,7 +209,6 @@ local function getQPCPrepPoseC0(originalLeftC0: CFrame, prepKey: string, nodAngl
 	return raisedUpC0
 end
 
--- Расчёт CFrame левой руки для жестов QPC (Фаза 1: подготовка при открытии и выборе 1/2/3 -> Фаза 2: жест -> Фаза 3: возврат)
 local function computeQPCLeftShoulderC0(
 	torso: BasePart,
 	originalLeftC0: CFrame,
@@ -272,7 +254,6 @@ local function computeQPCLeftShoulderC0(
 
 	local raisedUpC0 = getQPCPrepPoseC0(originalLeftC0, "OPEN", 0)
 
-	-- Обновляем кивок вниз-вверх для пункта 1 (Question)
 	local nodAngle = 0
 	if qpcState.QuestionNodActive then
 		qpcState.QuestionNodElapsed += dt
@@ -285,7 +266,6 @@ local function computeQPCLeftShoulderC0(
 		end
 	end
 
-	-- Фаза 1: меню открыто (OPEN / QUESTION / POINT / COMMAND)
 	if isPrepping and not qpcState.ActionActive then
 		qpcState.CurrentPrepKey = prepKey
 		local riseSpeed = 1 / math.max(kin.Phase1Duration, 0.05)
@@ -299,7 +279,6 @@ local function computeQPCLeftShoulderC0(
 		return resultC0, (easedEntry > 0.005)
 	end
 
-	-- Если меню закрылось без активного финального жеста — плавно возвращаем руку
 		if not qpcState.ActionActive then
 		if qpcState.PrepBlend > 0.001 then
 			local dropSpeed = 1 / math.max(kin.ReturnDuration, 0.05)
@@ -311,7 +290,6 @@ local function computeQPCLeftShoulderC0(
 		qpcState.CurrentPrepKey = ""
 		return currentBaseLeftC0, false
 	end
-	-- Исполнение Фазы 2 -> Фазы 3 (возврат)
 	qpcState.PrepBlend = 0
 	qpcState.CurrentPrepKey = ""
 	qpcState.ActionElapsed += dt
@@ -357,7 +335,6 @@ local function computeQPCLeftShoulderC0(
 			* CFrame.Angles(0, math.rad(-90), 0)
 			* CFrame.Angles(math.rad(-26), math.rad(-32), math.rad(-76))
 	else
-		-- CmdCopy / CmdSupply (подтверждение / отбой)
 		phase2C0 = CFrame.new(originalLeftC0.Position + Vector3.new(0.18, 0.04, -0.16))
 			* CFrame.Angles(0, math.rad(-90), 0)
 			* CFrame.Angles(math.rad(54), math.rad(-22), math.rad(-82))
@@ -378,7 +355,6 @@ local function computeQPCLeftShoulderC0(
 		return phase2C0:Lerp(currentBaseLeftC0, a), true
 	end
 end
--- Расчёт боевой стойки, блока, замаха и ударов кулаками в R6 (с учётом пивота у ключицы)
 local function computeFistsC0(
 	originalRightC0: CFrame,
 	originalLeftC0: CFrame,
@@ -447,7 +423,6 @@ local function computeFistsC0(
 		* CFrame.Angles(lInward, lRoll, -lElev)
 	return rightTargetC0, leftTargetC0
 end
--- Расчёт хвата пистолета в R6 (с учётом пивота у ключицы и наклона RootJoint)
 local function computePistolGripC0(
 	originalRightC0: CFrame,
 	originalLeftC0: CFrame,
@@ -561,7 +536,6 @@ function GameplayController.Init(character: Model, cameraController: any, _hudMa
 	local rightShoulder = torso:WaitForChild("Right Shoulder") :: Motor6D
 	local leftShoulder = torso:WaitForChild("Left Shoulder") :: Motor6D
 	local neck = torso:WaitForChild("Neck") :: Motor6D
-	-- Ждём применения анатомических пивотов плеч от HelmetRigSetup, если он ещё не успел отработать
 	if character:GetAttribute("HellmetRigReady") ~= true then
 		local deadline = os.clock() + 2
 		while character.Parent and character:GetAttribute("HellmetRigReady") ~= true and os.clock() < deadline do
@@ -662,7 +636,6 @@ function GameplayController.Init(character: Model, cameraController: any, _hudMa
 		else
 			HUDManager.UpdateInteractionUI(targetInstance, hitPart)
 		end
-		-- Горизонтальная и вертикальная инерция рук при повороте камеры/торса
 		local _, currentTorsoYaw, _ = torso.CFrame:ToOrientation()
 		local deltaYaw = math.atan2(math.sin(currentTorsoYaw - lastTorsoYaw), math.cos(currentTorsoYaw - lastTorsoYaw))
 		lastTorsoYaw = currentTorsoYaw
@@ -687,7 +660,6 @@ function GameplayController.Init(character: Model, cameraController: any, _hudMa
 		end
 		activeCharacter:SetAttribute("HandTwitchYaw", if (isAiming or hasFists) then 0 else handTwitchYaw)
 		activeCharacter:SetAttribute("HandTwitchPitch", if (isAiming or hasFists) then 0 else handTwitchPitch)
-		-- Импульс отдачи и позы пистолета
 		local kickStamp = (activeCharacter:GetAttribute("WeaponRecoilKick") :: number?) or 0
 		if kickStamp > lastKickStamp then
 			lastKickStamp = kickStamp
@@ -704,7 +676,6 @@ function GameplayController.Init(character: Model, cameraController: any, _hudMa
 		inspectAlpha += (targetInspect - inspectAlpha) * math.clamp(dt * 12, 0, 1)
 		local targetReload = if activeCharacter:GetAttribute("WeaponReloading") == true then 1 else 0
 		reloadAlpha += (targetReload - reloadAlpha) * math.clamp(dt * 10, 0, 1)
-		-- Состояние блока, замаха и ударов кулаками
 		local targetBlock = if hasFists and isBlocking then 1 else 0
 		blockAlpha += (targetBlock - blockAlpha) * math.clamp(dt * 16, 0, 1)
 		local rawCharge = if hasFists then ((activeCharacter:GetAttribute("MeleeCharge") :: number?) or 0) else 0
@@ -732,7 +703,6 @@ function GameplayController.Init(character: Model, cameraController: any, _hudMa
 			end
 		end
 		local isHelmetCam = activeCharacter:GetAttribute("HelmetCamActive") == true
-		-- Вычисляем целевую фазу выноса и нажатия для взаимодействия (Space)
 		local goalAlpha = 0
 		local goalPress = 0
 		if reachState.Active and not isAiming and not isBlocking then

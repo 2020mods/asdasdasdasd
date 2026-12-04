@@ -1,4 +1,5 @@
 --!strict
+-- Test-object handlers for instructor hints and mission objectives.
 local ServerStorage = game:GetService("ServerStorage")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -12,7 +13,6 @@ local TEST_OBJECTIVE_ID = "test_terminal_task"
 interactionTriggered.Event:Connect(function(subject: Instance, player: Player, _hitPart: BasePart?)
 	local objType = tostring(subject:GetAttribute("ObjectType") or subject.Name)
 
-	-- 1. Парт №1 (TestHint / TestHintPart)
 	if objType == "TestHint" or objType == "TestHintPart" then
 		hintActive = not hintActive
 		if hintActive then
@@ -36,7 +36,6 @@ interactionTriggered.Event:Connect(function(subject: Instance, player: Player, _
 			actionNotifyEvent:FireClient(player, "HINT DISABLED")
 		end
 
-		-- 2. Парт №2 (TestObjectiveStart / TestObjectiveStartPart)
 	elseif objType == "TestObjectiveStart" or objType == "TestObjectiveStartPart" then
 		actionNotifyEvent:FireClient(player, {
 			Command = "SetObjective",
@@ -47,7 +46,6 @@ interactionTriggered.Event:Connect(function(subject: Instance, player: Player, _
 		})
 		actionNotifyEvent:FireClient(player, "NEW OBJECTIVE ASSIGNED")
 
-		-- 3. Парт №3 (TestObjectiveComplete / TestObjectiveCompletePart)
 	elseif objType == "TestObjectiveComplete" or objType == "TestObjectiveCompletePart" then
 		actionNotifyEvent:FireClient(player, {
 			Command = "UpdateObjective",

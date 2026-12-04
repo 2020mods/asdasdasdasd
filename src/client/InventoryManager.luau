@@ -1,4 +1,5 @@
 --!strict
+-- Weapon slots and radial equipment inventory.
 -- Custom split inventory (HELLMET-style layout):
 -- 1, 2, 3 = Primary / Secondary / Melee weapons (no UI)
 -- Hold TAB = Radial-like item menu with smooth circle, diamond cursor, full-width title bar, and count inside bottom-left square.
@@ -10,15 +11,14 @@ local RunService = game:GetService("RunService")
 local InventoryManager = {}
 
 -- ============================================================================
--- CONFIGURATION (Вставь свои rbxassetid://... для каждого направления взгляда)
 -- ============================================================================
 local HEAD_LOOK_SPRITES: { [string]: string } = {
-	CENTER  = "rbxassetid://88710939062257", -- Курсор в центре
-	Gadget1 = "rbxassetid://99691178252839", -- Курсор на GADGET I (сверху-слева)
-	Gadget2 = "rbxassetid://99691178252839", -- Курсор на GADGET II (сверху-справа)
-	Wedge   = "rbxassetid://99691178252839", -- Курсор на WEDGE (справа)
-	Med1    = "rbxassetid://99691178252839", -- Курсор на MED I (снизу-слева)
-	Med2    = "rbxassetid://99691178252839", -- Курсор на MED II (снизу-справа)
+	CENTER  = "rbxassetid://88710939062257",
+	Gadget1 = "rbxassetid://99691178252839",
+	Gadget2 = "rbxassetid://99691178252839",
+	Wedge   = "rbxassetid://99691178252839",
+	Med1    = "rbxassetid://99691178252839",
+	Med2    = "rbxassetid://99691178252839",
 }
 
 local DEFAULT_ITEM_ICON = "rbxassetid://127948746407649"
@@ -132,9 +132,9 @@ local function getItemCategory(tool: Tool): string
 		return cat
 	end
 	local lowerName = string.lower(tool.Name)
-	if string.find(lowerName, "wedge") or string.find(lowerName, "клин") then
+	if string.find(lowerName, "wedge") then
 		return "Wedge"
-	elseif string.find(lowerName, "med") or string.find(lowerName, "heal") or string.find(lowerName, "stim") or string.find(lowerName, "аптеч") then
+	elseif string.find(lowerName, "med") or string.find(lowerName, "heal") or string.find(lowerName, "stim") then
 		return "Medical"
 	end
 	return "Gadget"
@@ -259,7 +259,6 @@ local function rebuildInventories(player: Player)
 		end
 	end
 
-	-- Чистый ромб без текстовой плашки: инвертируется при захвате слота
 	if cursorDiamond and cursorDiamondStroke then
 		if hoveredSlotIndex then
 			cursorDiamond.BackgroundColor3 = Color3.new(0, 0, 0)
@@ -381,7 +380,6 @@ function InventoryManager.Init(player: Player)
 	hub.BackgroundTransparency = 1
 	hub.Parent = bg
 	centerHub = hub
-	-- Центральный круг с ровным чётким контуром
 	local headCircle = Instance.new("Frame")
 	headCircle.Name = "HeadCircle"
 	headCircle.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -412,7 +410,6 @@ function InventoryManager.Init(player: Player)
 	headImg.ZIndex = 5
 	headImg.Parent = headCircle
 	headImage = headImg
-	-- 5 ячеек строго по схеме: сверху пара вплотную, справа одиночная, снизу пара вплотную
 	for i, cfg in ITEM_SLOTS do
 		local box = Instance.new("Frame")
 		box.Name = cfg.Key .. "_Box"
@@ -430,7 +427,6 @@ function InventoryManager.Init(player: Player)
 		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 		stroke.LineJoinMode = Enum.LineJoinMode.Miter
 		stroke.Parent = box
-		-- Верхний прямоугольник (название предмета растянуто по всему прямоугольнику)
 		local topTagBox = Instance.new("Frame")
 		topTagBox.Name = "TopTagBox"
 		topTagBox.Position = UDim2.fromOffset(4, 4)
@@ -457,7 +453,6 @@ function InventoryManager.Init(player: Player)
 		applyTextConstraint(topTagLbl, 11, 18)
 		topTagLbl.ZIndex = 4
 		topTagLbl.Parent = topTagBox
-		-- Иконка предмета по центру
 		local icon = Instance.new("ImageLabel")
 		icon.Name = "ItemIcon"
 		icon.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -469,7 +464,6 @@ function InventoryManager.Init(player: Player)
 		icon.Visible = false
 		icon.ZIndex = 2
 		icon.Parent = box
-		-- Маленький квадрат в левом нижнем углу с количеством ВНУТРИ него
 		local countSquareBox = Instance.new("Frame")
 		countSquareBox.Name = "CountSquareBox"
 		countSquareBox.AnchorPoint = Vector2.new(0, 1)
@@ -510,7 +504,6 @@ function InventoryManager.Init(player: Player)
 			ItemCount = 0,
 		}
 	end
-	-- Чистый кастомный курсор-ромб ◇
 	local diamond = Instance.new("Frame")
 	diamond.Name = "DiamondPointer"
 	diamond.AnchorPoint = Vector2.new(0.5, 0.5)

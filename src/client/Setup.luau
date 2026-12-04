@@ -1,7 +1,5 @@
 --!strict
--- Setup: выбор позывного ("WHO ARE YOU?") и общее окно SYSTEM SETTINGS (~).
--- Связан с серверным CharacterSwitcher для выдачи выбранной модели (GHOST / FEAR / EGO).
--- Расположение: ReplicatedStorage > Modules > Client > Setup
+-- Callsign selection and shared system settings UI.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -110,7 +108,6 @@ local function bindSharpButton(
 end
 
 -- ============================================================================
--- ОБЩЕЕ ОКНО SYSTEM SETTINGS (для главного меню и внутриигровой клавиши ~)
 -- ============================================================================
 function Setup.BuildSettingsContent(
 	player: Player,
@@ -161,7 +158,6 @@ function Setup.BuildSettingsContent(
 		nextY += rowHeight + rowGap
 	end
 
-	-- 1. Чувствительность мыши
 	createSettingRow("LOOK SENSITIVITY: " .. sensNames[currentSensIdx], function(btn)
 		currentSensIdx = (currentSensIdx % #sensValues) + 1
 		player:SetAttribute("SensPresetIndex", currentSensIdx)
@@ -169,7 +165,6 @@ function Setup.BuildSettingsContent(
 		btn.Text = " LOOK SENSITIVITY: " .. sensNames[currentSensIdx]
 	end)
 
-	-- 2. Поле зрения FOV
 	createSettingRow("CAMERA FOV: " .. tostring(fovValues[currentFovIdx]), function(btn)
 		currentFovIdx = (currentFovIdx % #fovValues) + 1
 		player:SetAttribute("FovPresetIndex", currentFovIdx)
@@ -177,7 +172,6 @@ function Setup.BuildSettingsContent(
 		btn.Text = " CAMERA FOV: " .. tostring(fovValues[currentFovIdx])
 	end)
 
-	-- 3. Общая громкость звука
 	createSettingRow("MASTER VOLUME: " .. volNames[currentVolIdx], function(btn)
 		currentVolIdx = (currentVolIdx % #volValues) + 1
 		player:SetAttribute("VolumePresetIndex", currentVolIdx)
@@ -187,7 +181,6 @@ function Setup.BuildSettingsContent(
 		btn.Text = " MASTER VOLUME: " .. volNames[currentVolIdx]
 	end)
 
-	-- 4. Интенсивность зернистости камеры
 	createSettingRow("FILM GRAIN: " .. grainNames[currentGrainIdx], function(btn)
 		currentGrainIdx = (currentGrainIdx % #grainValues) + 1
 		player:SetAttribute("GrainPresetIndex", currentGrainIdx)
@@ -195,7 +188,6 @@ function Setup.BuildSettingsContent(
 		btn.Text = " FILM GRAIN: " .. grainNames[currentGrainIdx]
 	end)
 
-	-- 5. Кнопка выхода в главное меню (только внутри уровня)
 	if includeExitButton and onExitToMenu then
 		local exitBtn = Instance.new("TextButton")
 		exitBtn.AnchorPoint = Vector2.new(0, 1)
@@ -330,7 +322,6 @@ function Setup.ToggleSettings(player: Player, onExitToMenu: (() -> ())?)
 	end)
 end
 -- ============================================================================
--- СТАРТОВЫЙ ЭКРАН ПРИ ВХОДЕ НА КАРТУ: "WHO ARE YOU?" (GHOST / FEAR / EGO)
 -- ============================================================================
 local function runCallsignStage(root: Frame): CallsignChoice | "BackToMenu"
 	local stageGroup = Instance.new("Frame")
@@ -534,7 +525,6 @@ local function runInitialSetupScreen(player: Player): SetupResult
 		gui:Destroy()
 		return "BackToMenu"
 	end
-	-- Фиксируем выбор на клиенте и отправляем команду серверному CharacterSwitcher
 	player:SetAttribute("SelectedCallsign", callsignResult)
 	player:SetAttribute("SetupCompleted", true)
 	local selectEv = getSelectCharacterEvent()
@@ -557,7 +547,6 @@ local function runInitialSetupScreen(player: Player): SetupResult
 	alrightLabel.TextYAlignment = Enum.TextYAlignment.Center
 	applyTextConstraint(alrightLabel, 28, 64)
 	alrightLabel.Parent = root
-	-- Ждём выдачи новой модели персонажа сервером во время заставки "Alright."
 	waitForCharacterSwitch(player, callsignResult)
 	local updatedChar = player.Character
 	local updatedHum = if updatedChar then updatedChar:FindFirstChildOfClass("Humanoid") else nil

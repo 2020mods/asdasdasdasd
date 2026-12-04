@@ -1,6 +1,5 @@
 --!strict
--- Config: единый реестр параметров плейса "Camera test Place" и протокола жестов QPC (Question, Point, Command).
--- Расположение: ReplicatedStorage > Modules > Shared > Config
+-- Shared gameplay settings, combat statistics, and QPC preset definitions.
 
 export type WeaponStats = {
 	Damage: number,
@@ -44,7 +43,7 @@ export type QPCSubOption = {
 	RootType: QPCRootType,
 	Motion: QPCMotion,
 	RequiresTargetPos: boolean,
-	CanTargetUnit: boolean, -- может ли команда быть адресована конкретному напарнику (Single) при наведении прицела
+	CanTargetUnit: boolean,
 }
 
 export type QPCCategory = {
@@ -168,7 +167,6 @@ local QPC_BY_ID: { [string]: QPCSubOption } = {
 	["3.2"] = QPC_TREE[3].Options[2],
 	["3.3"] = QPC_TREE[3].Options[3],
 
-	-- Системные ответы (быстрый отклик по клавише 0 и ответы ИИ-напарников / союзников)
 	["3.0"] = {
 		Key = 0,
 		Id = "3.0",
@@ -203,9 +201,9 @@ local QPC_BY_ID: { [string]: QPCSubOption } = {
 
 local Config = {
 	Interaction = {
-		ClientRayDistance = 9, -- дистанция проверки интерактивных объектов камерой (DoorA1, TVA1, Weapon, DebugState)
-		ServerMaxDistance = 15, -- максимальная дистанция проверки на сервере
-		ServerCooldown = 0.15, -- защита от спама взаимодействием
+		ClientRayDistance = 9,
+		ServerMaxDistance = 15,
+		ServerCooldown = 0.15,
 	},
 
 	Weapons = {
@@ -231,30 +229,27 @@ local Config = {
 		} :: MeleeStats,
 	},
 
-	-- Допустимое смещение между камерой клиента и HumanoidRootPart при выстреле/ударе
 	ShotOriginTolerance = 10,
 
 	CustomWalkAnimId = "rbxassetid://86300940890400",
 
-	-- Протокол тактических жестов QPC (Question = 1, Point = 2, Command = 3)
 	QPC = {
 		QuickCopyId = "3.0",
 		ClearReportId = "2.0",
 		NegativeId = "3.9",
 		EnemyContactId = "2.3",
 
-		MaxBroadcastDistance = 42, -- радиус передачи жестовых сигналов в отряде (в стадах)
+		MaxBroadcastDistance = 42,
 		Cooldown = 10, -- preset text rate-limit; do not reduce independently on the client
-		TargetRayDistance = 85, -- дальность луча прицела при указании точки/сектора/напарника
+		TargetRayDistance = 85,
 
 		Tree = QPC_TREE,
 		ById = QPC_BY_ID,
 
-		-- Тайминги двухфазной процедурной анимации левой руки (Left Shoulder + Neck) для R6
 		Kinematics = {
-			Phase1Duration = 0.20, -- Фаза 1: подъем левой руки (Q = вверх, P = влево, C = вправо к груди)
-			Phase2Duration = 0.46, -- Фаза 2: смысловой жест (выпад в точку, сканирование сектора, взмах приказа)
-			ReturnDuration = 0.24, -- Фаза 3: плавный возврат руки в боевую стойку / на оружие
+			Phase1Duration = 0.20,
+			Phase2Duration = 0.46,
+			ReturnDuration = 0.24,
 		},
 	},
 }

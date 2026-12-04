@@ -29,8 +29,10 @@ local activeCameraController: any = nil
 local activeMovementController: any = nil
 local boundCharacter: Model? = nil
 local sessionActive = false
+local bindingGeneration = 0
 
 local function detachCharacterControllers()
+	bindingGeneration += 1
 	if activeMovementController then
 		activeMovementController:Destroy()
 		activeMovementController = nil
@@ -54,10 +56,12 @@ local function bindToCharacter(character: Model)
 	end
 
 	detachCharacterControllers()
+	local generation = bindingGeneration
 
 	local humanoid = character:WaitForChild("Humanoid", 10) :: Humanoid?
 	local torso = character:WaitForChild("Torso", 10) :: BasePart?
-	if not (humanoid and torso and character.Parent and sessionActive) then
+	if not (humanoid and torso and character.Parent and sessionActive)
+		or generation ~= bindingGeneration or player.Character ~= character then
 		return
 	end
 
@@ -69,15 +73,21 @@ local function bindToCharacter(character: Model)
 	local moveCtrl = MovementSystem.new(character)
 
 	moveCtrl:InitAnimations({
-		Stealth = "rbxassetid://86300940890400",
-		Walk = "rbxassetid://86300940890400",
-		Run = "rbxassetid://86300940890400",
+		Stealth = "rbxassetid://116549300491052",
+		Walk = "rbxassetid://77087468825410",
+		Run = "rbxassetid://86223547749403",
 	})
 
+	if generation ~= bindingGeneration or not sessionActive or player.Character ~= character then
+		moveCtrl:Destroy()
+		camCtrl:Destroy()
+		return
+	end
 	activeCameraController = camCtrl
 	activeMovementController = moveCtrl
 
 	task.spawn(function()
+		if generation ~= bindingGeneration or player.Character ~= character or not sessionActive then return end
 		if GameplayController and typeof(GameplayController.Init) == "function" then
 			GameplayController.Init(character, camCtrl, HUDManager)
 		end
@@ -98,7 +108,8 @@ local function tryInteract()
 	if not sessionActive then
 		return
 	end
-	if player:GetAttribute("UIOverlayOpen") or player:GetAttribute("GestureMenuOpen") then
+	if player:GetAttribute("UIOverlayOpen") or player:GetAttribute("GestureMenuOpen")
+		or player:GetAttribute("InCutscene") or player:GetAttribute("CanMove") == false then
 		return
 	end
 	if GameplayController and typeof(GameplayController.PerformInteraction) == "function" then
@@ -141,8 +152,8 @@ local function exitLevelToMainMenu()
 	task.spawn(startSession)
 end
 
-UserInputService.InputBegan:Connect(function(input: InputObject, _gameProcessed: boolean)
-	if not sessionActive then
+UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
+	if gameProcessed or UserInputService:GetFocusedTextBox() or player:GetAttribute("InCutscene") == true or not sessionActive then
 		return
 	end
 	if input.KeyCode == Enum.KeyCode.Backquote then

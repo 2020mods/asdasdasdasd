@@ -548,8 +548,11 @@ end
 function GameplayController.PerformInteraction()
 	tryInteract()
 end
+local initializationGeneration = 0
+
 function GameplayController.Init(character: Model, cameraController: any, _hudManagerModule: any)
 	GameplayController.Shutdown()
+	local generation = initializationGeneration
 	activeCharacter = character
 	activeCamera = cameraController
 	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
@@ -565,6 +568,7 @@ function GameplayController.Init(character: Model, cameraController: any, _hudMa
 			task.wait(0.05)
 		end
 	end
+	if generation ~= initializationGeneration or activeCharacter ~= character or not character.Parent then return end
 	local savedRightC0 = rightShoulder:GetAttribute("HellmetBaseC0")
 	local originalRightShoulderC0 = if typeof(savedRightC0) == "CFrame" then savedRightC0 else rightShoulder.C0
 	local savedLeftC0 = leftShoulder:GetAttribute("HellmetBaseC0")
@@ -892,6 +896,7 @@ end
 function GameplayController.Update(_deltaTime: number)
 end
 function GameplayController.Shutdown()
+	initializationGeneration += 1
 	RunService:UnbindFromRenderStep(RENDER_STEP_NAME)
 	for _, c in connections do c:Disconnect() end
 	table.clear(connections)

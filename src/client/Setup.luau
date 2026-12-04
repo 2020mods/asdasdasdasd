@@ -7,7 +7,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
-local SoundService = game:GetService("SoundService")
 
 local Setup = {}
 
@@ -184,12 +183,7 @@ function Setup.BuildSettingsContent(
 		player:SetAttribute("VolumePresetIndex", currentVolIdx)
 		local vol = volValues[currentVolIdx]
 		player:SetAttribute("MasterVolume", vol)
-		SoundService.RespectFilteringEnabled = true
-		for _, inst in ipairs(SoundService:GetDescendants()) do
-			if inst:IsA("SoundGroup") then
-				inst.Volume = vol
-			end
-		end
+		-- MasterVolumeController applies one bus gain without destroying group balance.
 		btn.Text = " MASTER VOLUME: " .. volNames[currentVolIdx]
 	end)
 

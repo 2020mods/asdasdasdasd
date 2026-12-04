@@ -2,6 +2,8 @@
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
+local Players = game:GetService("Players")
+local player = Players.LocalPlayer
 
 local character = script.Parent :: Model
 local head = character:WaitForChild("Head") :: BasePart
@@ -27,6 +29,8 @@ local currentBrightness = TARGET_BRIGHTNESS
 local flashlightAttachment: Attachment? = nil
 local helmetSpotLight: SpotLight? = nil
 local renderConnection: RBXScriptConnection? = nil
+local inputConnection: RBXScriptConnection? = nil
+local cleaned = false
 
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -88,6 +92,10 @@ local function updateHelmetLightTransform(dt: number?)
 		return
 	end
 
+	local camera = Workspace.CurrentCamera
+	local exclusions: { Instance } = { character }
+	if camera then table.insert(exclusions, camera) end
+	rayParams.FilterDescendantsInstances = exclusions
 	local mountCFrame = head.CFrame * CFrame.new(HELMET_MOUNT_OFFSET)
 	flashlightAttachment.CFrame = mountCFrame
 
@@ -102,7 +110,7 @@ local function updateHelmetLightTransform(dt: number?)
 		targetBrightness = TARGET_BRIGHTNESS * closeRatio
 	end
 
-	local alpha = if dt then math.clamp(dt * 28, 0, 1) else 1
+	local alpha = if dt then 1 - math.exp(-28 * dt) else 1
 	currentRange += (targetRange - currentRange) * alpha
 	currentBrightness += (targetBrightness - currentBrightness) * alpha
 
@@ -136,8 +144,12 @@ local function toggleFlashlight()
 	end
 end
 
-UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
-	if gameProcessed then
+inputConnection = UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
+	if cleaned or gameProcessed or humanoid.Health <= 0
+		or player:GetAttribute("UIOverlayOpen") == true
+		or player:GetAttribute("GestureMenuOpen") == true
+		or player:GetAttribute("InCutscene") == true
+		or UserInputService:GetFocusedTextBox() ~= nil then
 		return
 	end
 	if input.KeyCode == TOGGLE_KEY then
@@ -148,6 +160,10 @@ end)
 setupHelmetLight()
 
 local function cleanup()
+	if cleaned then return end
+	cleaned = true
+	if inputConnection then inputConnection:Disconnect(); inputConnection = nil end
+	helmetSpotLight = nil
 	if renderConnection then
 		renderConnection:Disconnect()
 		renderConnection = nil
@@ -160,3 +176,7 @@ end
 
 humanoid.Died:Connect(cleanup)
 script.Destroying:Connect(cleanup)
+
+character.AncestryChanged:Connect(function(_: Instance, parent: Instance?)
+	if not parent then cleanup() end
+end)

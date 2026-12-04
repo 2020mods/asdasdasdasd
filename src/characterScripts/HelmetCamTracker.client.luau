@@ -1,5 +1,5 @@
 --!strict
--- HelmetCamTracker: нашлемная камера стандарта HELLMET.
+-- HelmetCamTracker: камера с управлением, вдохновлённым HELLMET (не код оригинала).
 -- Откалиброванная дистанция камеры от плеча, мгновенная смена перспективы на Q/E
 -- и линейный наклон при удержании.
 -- Расположение: StarterPlayer > StarterCharacterScripts > HelmetCamTracker
@@ -18,6 +18,15 @@ local humanoid = character:WaitForChild("Humanoid") :: Humanoid
 local neck = torso:WaitForChild("Neck") :: Motor6D
 local rootJoint = hrp:WaitForChild("RootJoint") :: Motor6D
 local camera = Workspace.CurrentCamera :: Camera
+local activeSensitivity = 0.0022
+local activeFov = 94
+local running = false
+local windowFocused = true
+local wasSuspended = false
+local savedAutoRotate = humanoid.AutoRotate
+local savedCameraType = camera.CameraType
+local savedFov = camera.FieldOfView
+local savedMouseBehavior = UserInputService.MouseBehavior
 
 -- ============================================================================
 -- НАСТРОЙКИ НАШЛЕМНОЙ КАМЕРЫ (Отодвинута от плеча для чистого обзора)
@@ -40,6 +49,9 @@ local LEAN_IN_RATE = 2.6
 local LEAN_OUT_RATE = 6.0
 
 local FOV = 94
+
+local CAMERA_RADIUS = 0.18
+local COLLISION_PADDING = 0.03
 
 local STEP_BOB_FREQ = 9.5
 local STEP_BOB_AMP_Y = 0.024
@@ -74,6 +86,37 @@ local connections: { RBXScriptConnection } = {}
 local raycastParams = RaycastParams.new()
 raycastParams.FilterType = Enum.RaycastFilterType.Exclude
 raycastParams.IgnoreWater = true
+raycastParams.RespectCanCollide = true
+
+local function readSetting(name: string, fallback: number, minimum: number, maximum: number): number
+	local value = player:GetAttribute(name)
+	if typeof(value) ~= "number" or value ~= value or math.abs(value) == math.huge then
+		return fallback
+	end
+	return math.clamp(value, minimum, maximum)
+end
+
+local function refreshSettings()
+	activeSensitivity = readSetting("CustomSensitivity", SENSITIVITY, 0.0001, 0.02)
+	activeFov = readSetting("CustomFOV", FOV, 40, 120)
+end
+
+local function resetHeldKeys()
+	qDownTime = nil
+	eDownTime = nil
+end
+
+local function cameraSuspended(): boolean
+	return player:GetAttribute("InCutscene") == true
+		or player:GetAttribute("SceneCameraTaken") == true
+end
+
+local function lookBlocked(): boolean
+	return cameraSuspended()
+		or not windowFocused
+		or player:GetAttribute("UIOverlayOpen") == true
+		or UserInputService:GetFocusedTextBox() ~= nil
+end
 
 local function isHeadOrHeadAccessory(part: BasePart): boolean
 	if part == head or part:GetAttribute("IsHelmetPart") == true then
@@ -107,7 +150,7 @@ local function setupParts()
 			table.insert(parts, d)
 		end
 	end
-	raycastParams.FilterDescendantsInstances = { character }
+	raycastParams.FilterDescendantsInstances = { character, camera }
 
 	table.insert(connections, character.DescendantAdded:Connect(function(d: Instance)
 		if d:IsA("BasePart") then
@@ -126,6 +169,9 @@ local function setupParts()
 end
 
 local function cleanup()
+	local wasRunning = running
+	running = false
+	resetHeldKeys()
 	RunService:UnbindFromRenderStep("HelmetCamOverride")
 	character:SetAttribute("HelmetCamActive", nil)
 	character:SetAttribute("AimPitch", nil)
@@ -137,6 +183,15 @@ local function cleanup()
 		conn:Disconnect()
 	end
 	table.clear(connections)
+
+	if wasRunning then
+		humanoid.AutoRotate = savedAutoRotate
+		if not cameraSuspended() then
+			camera.CameraType = savedCameraType
+			camera.FieldOfView = savedFov
+			UserInputService.MouseBehavior = savedMouseBehavior
+		end
+	end
 
 	if neck and neck.Parent then
 		neck.C0 = originalNeckC0
@@ -163,7 +218,40 @@ end
 
 local function init()
 	cleanup()
+	if humanoid.Health <= 0 or not character.Parent then
+		return
+	end
+	camera = Workspace.CurrentCamera :: Camera
+	savedAutoRotate = humanoid.AutoRotate
+	savedCameraType = camera.CameraType
+	savedFov = camera.FieldOfView
+	savedMouseBehavior = UserInputService.MouseBehavior
+	running = true
+	wasSuspended = false
 	setupParts()
+	refreshSettings()
+	for _, attribute in ipairs({ "CustomSensitivity", "CustomFOV" }) do
+		table.insert(connections, player:GetAttributeChangedSignal(attribute):Connect(refreshSettings))
+	end
+	for _, attribute in ipairs({ "UIOverlayOpen", "GestureMenuOpen", "InCutscene", "SceneCameraTaken" }) do
+		table.insert(connections, player:GetAttributeChangedSignal(attribute):Connect(resetHeldKeys))
+	end
+	table.insert(connections, UserInputService.WindowFocusReleased:Connect(function()
+		windowFocused = false
+		resetHeldKeys()
+	end))
+	table.insert(connections, UserInputService.WindowFocused:Connect(function()
+		windowFocused = true
+	end))
+	table.insert(connections, Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
+		local replacement = Workspace.CurrentCamera
+		if replacement then
+			camera = replacement
+			savedCameraType = camera.CameraType
+			savedFov = camera.FieldOfView
+			raycastParams.FilterDescendantsInstances = { character, camera }
+		end
+	end))
 
 	originalNeckC0 = neck.C0
 	originalRootC0 = rootJoint.C0
@@ -176,7 +264,7 @@ local function init()
 	eDownTime = nil
 	currentLean = 0
 	stepBobPhase = 0
-	lastKickStamp = 0
+	lastKickStamp = (character:GetAttribute("WeaponRecoilKick") :: number?) or 0
 	camRecoilPitch = 0
 	camRecoilRoll = 0
 
@@ -189,12 +277,12 @@ local function init()
 		if gpe or not script.Enabled then
 			return
 		end
-		if player:GetAttribute("UIOverlayOpen") == true then
+		if lookBlocked() then
 			return
 		end
 
 		if input.UserInputType == Enum.UserInputType.MouseMovement then
-			local activeSens = (player:GetAttribute("CustomSensitivity") :: number?) or SENSITIVITY
+			local activeSens = activeSensitivity
 			pitch = math.clamp(pitch - (input.Delta.Y * activeSens), -PITCH_DOWN_LIMIT, PITCH_UP_LIMIT)
 			bodyYaw -= input.Delta.X * activeSens
 		end
@@ -204,7 +292,7 @@ local function init()
 		if gpe or not script.Enabled then
 			return
 		end
-		if player:GetAttribute("UIOverlayOpen") == true or player:GetAttribute("GestureMenuOpen") == true then
+		if lookBlocked() or player:GetAttribute("GestureMenuOpen") == true then
 			return
 		end
 
@@ -226,18 +314,29 @@ local function init()
 	end))
 
 	RunService:BindToRenderStep("HelmetCamOverride", Enum.RenderPriority.Last.Value, function(dt: number)
-		if not script.Enabled or not character.Parent then
+		if not running or not script.Enabled or not character.Parent or humanoid.Health <= 0 then
 			return
 		end
 
-		if player:GetAttribute("InCutscene") == true then
+		if cameraSuspended() then
+			wasSuspended = true
+			resetHeldKeys()
 			return
 		end
+		if wasSuspended then
+			-- The scene/server may have turned or teleported the character.
+			local _, restoredYaw, _ = hrp.CFrame:ToOrientation()
+			bodyYaw = restoredYaw
+			currentLean = 0
+			camRecoilPitch = 0
+			camRecoilRoll = 0
+			lastKickStamp = (character:GetAttribute("WeaponRecoilKick") :: number?) or 0
+			wasSuspended = false
+		end
 
-		local isOverlayOpen = player:GetAttribute("UIOverlayOpen") == true
-		camera.FieldOfView = (player:GetAttribute("CustomFOV") :: number?) or FOV
+		camera.FieldOfView = activeFov
 		camera.CameraType = Enum.CameraType.Scriptable
-		if not isOverlayOpen then
+		if not lookBlocked() then
 			UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
 		end
 
@@ -246,7 +345,7 @@ local function init()
 		local holdingE = eDownTime ~= nil and (now - (eDownTime :: number)) >= LEAN_HOLD_DELAY
 
 		local targetLean = 0
-		if isOverlayOpen or player:GetAttribute("GestureMenuOpen") == true then
+		if lookBlocked() or player:GetAttribute("GestureMenuOpen") == true then
 			targetLean = 0
 		elseif holdingQ and not holdingE then
 			targetLean = -1
@@ -267,7 +366,7 @@ local function init()
 			camRecoilRoll += ((math.random() - 0.5) * 2) * math.rad(1.4) * mult
 		end
 
-		local recoilDecay = math.clamp(dt * 18, 0, 1)
+		local recoilDecay = 1 - math.exp(-18 * dt)
 		camRecoilPitch += (0 - camRecoilPitch) * recoilDecay
 		camRecoilRoll += (0 - camRecoilRoll) * recoilDecay
 
@@ -314,16 +413,24 @@ local function init()
 		local localCamOffset = Vector3.new(currentXOffset, SHOULDER_OFFSET.Y, SHOULDER_OFFSET.Z)
 			+ leanOffset
 			+ bobOffset
-			local desiredWorldPos = (headAimFrame * CFrame.new(localCamOffset)).Position
+		local desiredWorldPos = (headAimFrame * CFrame.new(localCamOffset)).Position
 		-- Защита от проваливания камеры сквозь стены в CQB
 		local rayDirection = desiredWorldPos - headAnchorPos
-		local hit = Workspace:Raycast(headAnchorPos, rayDirection, raycastParams)
-		local finalPos = if hit then (hit.Position - rayDirection.Unit * 0.18) else desiredWorldPos
+		local finalPos = desiredWorldPos
+		if rayDirection.Magnitude > 0.001 then
+			-- A volume sweep protects the near plane at door frames, not just one ray.
+			local hit = Workspace:Spherecast(headAnchorPos, CAMERA_RADIUS, rayDirection, raycastParams)
+			if hit then
+				local distance = math.max(0, hit.Distance - COLLISION_PADDING)
+				finalPos = headAnchorPos + rayDirection.Unit * distance
+			end
+		end
 		-- 4. Ориентация камеры
 		local totalPitch = pitch + camRecoilPitch
 		local totalRoll = -leanAngle + camRecoilRoll
 		local stabilizedRot = CFrame.fromOrientation(totalPitch, bodyYaw, totalRoll)
 		camera.CFrame = CFrame.new(finalPos) * stabilizedRot
+		camera.Focus = camera.CFrame * CFrame.new(0, 0, -12)
 		-- 5. Скрываем мировые Head / Arms / Tool (они рендерятся через ViewModelController),
 		-- оставляя видимыми Torso и ноги при взгляде вниз
 		for _, part in ipairs(parts) do
@@ -344,6 +451,12 @@ script:GetPropertyChangedSignal("Enabled"):Connect(function()
 	if script.Enabled then
 		init()
 	else
+		cleanup()
+	end
+end)
+script.Destroying:Connect(cleanup)
+character.AncestryChanged:Connect(function(_: Instance, parent: Instance?)
+	if not parent then
 		cleanup()
 	end
 end)

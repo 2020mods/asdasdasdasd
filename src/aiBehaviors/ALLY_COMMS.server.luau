@@ -1,0 +1,2 @@
+--!strict
+-- ROJO_PLACEHOLDER: this file is replaced by real code from the place during import.

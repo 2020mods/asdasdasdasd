@@ -1,4 +1,5 @@
 --!strict
+-- Tactical movement speeds, locomotion animation playback, and footstep state.
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 local Players = game:GetService("Players")
@@ -9,17 +10,15 @@ local MovementSystem = {}
 MovementSystem.__index = MovementSystem
 
 -- ============================================================================
--- ТАКТИЧЕСКИЕ НАСТРОЙКИ ПРОЕКТА (Slow Walk / Walk / Sprint)
 -- ============================================================================
-local SPEED_STEALTH = 5.5 -- Тихий шаг на LeftControl (Toggle Slow Walk, бесшумный)
-local SPEED_WALK = 10.5 -- Базовый тактический шаг
-local SPEED_RUN = 17.0 -- Спринт на LeftShift (удержание)
+local SPEED_STEALTH = 5.5
+local SPEED_WALK = 10.5
+local SPEED_RUN = 17.0
 
-local SPEED_BACKWARD_MULT = 0.82 -- Движение спиной чуть медленнее
-local SPEED_STRAFE_MULT = 0.90 -- Лёгкое замедление при стрейфе боком
-local ACCEL_SMOOTHNESS = 18.0 -- Чёткий отклик для тактических выходов из-за угла
+local SPEED_BACKWARD_MULT = 0.82
+local SPEED_STRAFE_MULT = 0.90
+local ACCEL_SMOOTHNESS = 18.0
 
--- Радиус шума шагов в стадах (для будущей системы стелса и слуха ИИ)
 local NOISE_STEALTH = 0
 local NOISE_WALK = 18
 local NOISE_RUN = 42
@@ -55,7 +54,7 @@ local function loadAnim(animator: Animator, assetId: string): AnimationTrack?
 
 	local numericId = string.match(assetId, "%d+$")
 	if not numericId then
-		warn("MovementSystem: Некорректный ID анимации: '" .. tostring(assetId) .. "'")
+		warn("MovementSystem: Invalid animation ID: '" .. tostring(assetId) .. "'")
 		return nil
 	end
 
@@ -73,7 +72,7 @@ local function loadAnim(animator: Animator, assetId: string): AnimationTrack?
 		track.Looped = true
 		return track
 	else
-		warn("MovementSystem: Не удалось загрузить анимацию: " .. assetId)
+		warn("MovementSystem: Failed to load animation: " .. assetId)
 		return nil
 	end
 end
@@ -156,9 +155,6 @@ function MovementSystem.new(character: Model): MovementSystemInstance
 		end
 	end))
 
-	-- Управление проекта:
-	-- LeftControl = переключение тихого шага (Toggle Slow Walk)
-	-- LeftShift = спринт при удержании (Hold Sprint)
 	table.insert(self._connections, UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
 		if gameProcessed or inputBlocked() then
 			return
@@ -168,7 +164,6 @@ function MovementSystem.new(character: Model): MovementSystemInstance
 			if sprintBlocked() then
 				return
 			end
-			-- При начале спринта сбрасываем режим тихого шага
 			self.SlowWalkToggled = false
 			self:SetState("Run")
 		elseif input.KeyCode == Enum.KeyCode.LeftControl then
@@ -188,7 +183,6 @@ function MovementSystem.new(character: Model): MovementSystemInstance
 		end
 	end))
 
-	-- Покадровый цикл скорости, направленного модификатора, звука шагов и анимации
 	self._renderConn = RunService.RenderStepped:Connect(function(dt: number)
 		if self._destroyed then
 			return
@@ -219,17 +213,14 @@ function MovementSystem.new(character: Model): MovementSystemInstance
 		local moveDir = self.Humanoid.MoveDirection
 		local isMoving = moveDir.Magnitude > 0.05
 
-		-- Если зажат Shift, но персонаж стоит на месте — скорость остаётся базовой
 		local effectiveTarget = self._targetSpeed
 		if not isMoving and self.CurrentState == "Run" then
 			effectiveTarget = SPEED_WALK
 		end
 
-		-- Учёт направления движения (вперёд быстрее, чем боком или спиной)
 		if isMoving then
 			local localMove = hrp.CFrame:VectorToObjectSpace(moveDir)
 			if localMove.Z > 0.35 then
-				-- Движение назад (спиной): спринт вперёд не работает при отступлении спиной
 				effectiveTarget = math.min(effectiveTarget, SPEED_WALK) * SPEED_BACKWARD_MULT
 			elseif math.abs(localMove.X) > 0.65 then
 				effectiveTarget *= SPEED_STRAFE_MULT
@@ -244,7 +235,6 @@ function MovementSystem.new(character: Model): MovementSystemInstance
 			and not self.Humanoid.Sit
 		local actuallyMoving = actualVelocity > 0.6 and isMoving and grounded
 
-		-- Расчёт текущего шума шагов и громкости звука ходьбы
 		local currentNoise = 0
 		if actuallyMoving then
 			if self.CurrentState == "Stealth" then
@@ -268,7 +258,7 @@ function MovementSystem.new(character: Model): MovementSystemInstance
 		end
 		if self._footstepSound and self._footstepSound.Parent then
 			if self.CurrentState == "Stealth" then
-				self._footstepSound.Volume = 0 -- Полная тишина при Slow Walk
+				self._footstepSound.Volume = 0
 			elseif self.CurrentState == "Run" then
 				self._footstepSound.Volume = 0.65
 				self._footstepSound.PlaybackSpeed = 1.35

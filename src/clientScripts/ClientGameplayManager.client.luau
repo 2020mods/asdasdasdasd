@@ -1,6 +1,5 @@
 --!strict
--- ClientGameplayManager: единый клиентский оркестратор сессии (MainMenu -> Setup -> Игровой цикл).
--- Расположение: StarterPlayer > StarterPlayerScripts > ClientGameplayManager
+-- Client session lifecycle: main menu, setup, and character controllers.
 
 local UserInputService = game:GetService("UserInputService")
 local ContextActionService = game:GetService("ContextActionService")

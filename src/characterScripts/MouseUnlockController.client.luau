@@ -1,4 +1,5 @@
 --!strict
+-- Menu cursor unlock and shared diamond cursor rendering.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -9,7 +10,6 @@ local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
 local BLACK = Color3.new(0, 0, 0)
 local WHITE = Color3.new(1, 1, 1)
 
--- Список ScreenGui, при появлении которых мышь должна быть свободной
 local UI_SCREEN_NAMES = {
 	"MainMenuGui",
 	"SetupScreenGui",
@@ -20,7 +20,6 @@ local UI_SCREEN_NAMES = {
 local existingCursor = playerGui:FindFirstChild("CustomDiamondCursorGui")
 if existingCursor then existingCursor:Destroy() end
 
--- Создаём единый кастомный курсор-ромб (как в инвентаре) поверх всех интерфейсов
 local cursorGui = Instance.new("ScreenGui")
 cursorGui.Name = "CustomDiamondCursorGui"
 cursorGui.IgnoreGuiInset = true
@@ -47,7 +46,6 @@ stroke.LineJoinMode = Enum.LineJoinMode.Miter
 stroke.Parent = diamondCursor
 
 local function isAnyMenuOpen(): boolean
-	-- В первые 2 фазы катсцены (пока курсор ещё не разблокирован) мышь не показываем
 	if player:GetAttribute("InCutscene") == true and player:GetAttribute("CutsceneCursorUnlocked") ~= true then
 		return false
 	end
@@ -66,7 +64,6 @@ local function isAnyMenuOpen(): boolean
 	return false
 end
 
--- Выполняем позже всех камер (Last + 50), чтобы гарантированно освобождать курсор и рисовать ромб
 RunService:BindToRenderStep("GlobalMouseUnlockOverride", Enum.RenderPriority.Last.Value + 50, function()
 	if isAnyMenuOpen() then
 		UserInputService.MouseBehavior = Enum.MouseBehavior.Default

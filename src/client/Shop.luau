@@ -1,6 +1,5 @@
 --!strict
--- Shop: полноэкранный тактический магазин для главного меню (персонаж за столом + режим осмотра товара + 4 вкладки).
--- Расположение: ReplicatedStorage > Modules > Client > Shop
+-- Full-screen equipment shop and item inspection UI.
 
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
@@ -18,13 +17,12 @@ export type ShopItemConfig = {
 	Slot: EquipSlot,
 	Title: string,
 	Description: string,
-	Price: number, -- 0 = доступно сразу
+	Price: number,
 	IconSprite: string,
 	CharacterLayerFrames: { string },
 }
 
 -- ============================================================================
--- НАСТРОЙКИ ЗВУКОВ, ФОНА И 3 КАРТИНОК ПЕРСОНАЖА
 -- ============================================================================
 local CLICK_SOUND_ID = "rbxassetid://14627629619"
 local HOVER_SOUND_ID = "rbxassetid://121708871485675"
@@ -35,15 +33,12 @@ local BACKGROUND_COLOR = Color3.fromRGB(16, 16, 18)
 local TABLE_GRAY = Color3.fromRGB(62, 64, 68)
 local LINE_DARK = Color3.fromRGB(16, 16, 18)
 
--- 1) Туловище (стоит на месте за столом)
 local TORSO_SPRITE = "rbxassetid://101908035562034"
 
--- 2) Голова и руки как единая картинка (двигается вниз/вверх раз в 1.4 сек)
 local HEAD_ARMS_SPRITE = "rbxassetid://130907468346554"
 local BODY_BOB_INTERVAL = 1.4
 local BODY_BOB_PIXELS = 4
 
--- 3) Лицо (500x500, меняющиеся картинки раз в 2.5 сек, двигается вместе с головой и руками)
 local FACE_SPRITES: { string } = {
 	"rbxassetid://133279865177674",
 	"rbxassetid://98508084796128",
@@ -53,7 +48,6 @@ local FACE_SWITCH_INTERVAL = 2.5
 local ITEMS_PER_PAGE = 3
 
 -- ============================================================================
--- КАТАЛОГ ПРЕДМЕТОВ МАГАЗИНА (Порядок 2x2: guns / attachments | items / cameras)
 -- ============================================================================
 local CATEGORIES: { { Key: ShopCategory, Label: string, Icon: string } } = {
 	{ Key = "Guns",        Label = "guns",        Icon = "rbxassetid://0" },
@@ -337,7 +331,6 @@ function Shop.Open(player: Player, parentGui: ScreenGui, onClosed: (() -> ())?)
 	local animFrameCounter = 1
 
 	-- ========================================================================
-	-- 1. ПЕРСОНАЖ ЗА СТОЛОМ (Увеличенный масштаб, ZIndex ниже стола)
 	-- ========================================================================
 	local charStage = Instance.new("Frame")
 	charStage.Name = "SpriteCharacterStage"
@@ -353,7 +346,6 @@ function Shop.Open(player: Player, parentGui: ScreenGui, onClosed: (() -> ())?)
 	charAspect.AspectRatio = 1.45
 	charAspect.Parent = charStage
 
-	-- Элемент 1: Туловище (статичная картинка)
 	local torsoSprite = Instance.new("ImageLabel")
 	torsoSprite.Name = "TorsoSprite"
 	torsoSprite.Size = UDim2.fromScale(1, 1)
@@ -364,7 +356,6 @@ function Shop.Open(player: Player, parentGui: ScreenGui, onClosed: (() -> ())?)
 	torsoSprite.Image = TORSO_SPRITE
 	torsoSprite.ZIndex = 34
 	torsoSprite.Parent = charStage
-	-- Элемент 2: Голова и руки (двигаются вниз/вверх раз в 1.4 сек)
 	local headAndArmsSprite = Instance.new("ImageLabel")
 	headAndArmsSprite.Name = "HeadAndArmsSprite"
 	headAndArmsSprite.Size = UDim2.fromScale(1, 1)
@@ -375,7 +366,6 @@ function Shop.Open(player: Player, parentGui: ScreenGui, onClosed: (() -> ())?)
 	headAndArmsSprite.Image = HEAD_ARMS_SPRITE
 	headAndArmsSprite.ZIndex = 35
 	headAndArmsSprite.Parent = charStage
-	-- Элемент 3: Лицо (500x500 — уменьшено и отцентровано строго внутри контура головы)
 	local faceBaseScaleY = 0.1
 	local faceSprite = Instance.new("ImageLabel")
 	faceSprite.Name = "FaceSprite"
@@ -419,7 +409,6 @@ function Shop.Open(player: Player, parentGui: ScreenGui, onClosed: (() -> ())?)
 		end
 	end
 	-- ========================================================================
-	-- 2. ПАНЕЛЬ ОСМОТРА ТОВАРА СЛЕВА (Появляется вместо человечка при клике на предмет)
 	-- ========================================================================
 	local inspectStage = Instance.new("Frame")
 	inspectStage.Name = "ItemInspectStage"
@@ -521,7 +510,6 @@ function Shop.Open(player: Player, parentGui: ScreenGui, onClosed: (() -> ())?)
 	inspectDescLabel.ZIndex = 46
 	inspectDescLabel.Parent = inspectDescBox
 	-- ========================================================================
-	-- 3. СТОЛ НА ПЕРЕДНЕМ ПЛАНЕ (ZIndex = 42, слева BACK, справа кредиты)
 	-- ========================================================================
 	local tableSurface = Instance.new("Frame")
 	tableSurface.Name = "TableSurface"
@@ -654,7 +642,6 @@ function Shop.Open(player: Player, parentGui: ScreenGui, onClosed: (() -> ())?)
 		end
 	end))
 	-- ========================================================================
-	-- 4. ПРАВАЯ ВЕРТИКАЛЬНАЯ ПАНЕЛЬ МАГАЗИНА (С отступом от правого края, без дёргания)
 	-- ========================================================================
 	local rightColumn = Instance.new("Frame")
 	rightColumn.Name = "ShopRightColumn"
@@ -758,7 +745,6 @@ function Shop.Open(player: Player, parentGui: ScreenGui, onClosed: (() -> ())?)
 	end
 	addDividerLine(rightColumn, 0.345, WHITE)
 	-- ========================================================================
-	-- 5. НИЖНИЙ БЛОК КАТАЛОГА (Появляется только после выбора категории)
 	-- ========================================================================
 	local catalogSection = Instance.new("Frame")
 	catalogSection.Name = "CatalogSection"
@@ -1008,7 +994,6 @@ function Shop.Open(player: Player, parentGui: ScreenGui, onClosed: (() -> ())?)
 	syncCharacterLayers(animFrameCounter)
 	refreshInspectView()
 	-- ========================================================================
-	-- 6. АНИМАЦИЯ КАРТИНОК ПЕРСОНАЖА
 	-- ========================================================================
 	local bobTimer = 0
 	local isBobDown = false

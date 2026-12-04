@@ -1,8 +1,5 @@
 --!strict
--- HelmetCamTracker: камера с управлением, вдохновлённым HELLMET (не код оригинала).
--- Откалиброванная дистанция камеры от плеча, мгновенная смена перспективы на Q/E
--- и линейный наклон при удержании.
--- Расположение: StarterPlayer > StarterCharacterScripts > HelmetCamTracker
+-- HELLMET-inspired shoulder camera with immediate side switching and hold-to-lean controls.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -29,7 +26,6 @@ local savedFov = camera.FieldOfView
 local savedMouseBehavior = UserInputService.MouseBehavior
 
 -- ============================================================================
--- НАСТРОЙКИ НАШЛЕМНОЙ КАМЕРЫ (Отодвинута от плеча для чистого обзора)
 -- ============================================================================
 local SENSITIVITY = 0.0022
 local PITCH_UP_LIMIT = math.rad(72)
@@ -38,10 +34,8 @@ local PITCH_DOWN_LIMIT = math.rad(82)
 local TORSO_PITCH_SHARE = 0.25
 local NECK_PITCH_SHARE = 0.75
 
--- Оффсет камеры от головы: чуть дальше вбок (1.28), выше плеча (0.48) и вровень с передним краем (-0.12)
 local SHOULDER_OFFSET = Vector3.new(1.28, 0.48, -0.12)
 
--- Параметры наклона (Lean) при удержании Q / E
 local LEAN_HOLD_DELAY = 0.14
 local LEAN_MAX_ANGLE = math.rad(18)
 local LEAN_SIDE_SHIFT = 0.45
@@ -356,7 +350,6 @@ local function init()
 		local leanRate = if targetLean ~= 0 then LEAN_IN_RATE else LEAN_OUT_RATE
 		currentLean = moveTowards(currentLean, targetLean, dt * leanRate)
 
-		-- Отдача в нашлемную камеру при выстреле
 		local kickStamp = (character:GetAttribute("WeaponRecoilKick") :: number?) or 0
 		if kickStamp > lastKickStamp then
 			lastKickStamp = kickStamp
@@ -375,7 +368,6 @@ local function init()
 		character:SetAttribute("CameraShoulderSide", shoulderRatio)
 		character:SetAttribute("BodyLeanAngle", leanAngle)
 
-		-- Лёгкое покачивание при движении
 		local horizVel = Vector3.new(hrp.AssemblyLinearVelocity.X, 0, hrp.AssemblyLinearVelocity.Z).Magnitude
 		local bobOffset = Vector3.zero
 		if horizVel > 0.6 and humanoid.MoveDirection.Magnitude > 0.05 then
@@ -390,10 +382,8 @@ local function init()
 			stepBobPhase = 0
 		end
 
-		-- 1. Мгновенный разворот корневого партового узла (Yaw тела) вместе с камерой
 		hrp.CFrame = CFrame.new(hrp.Position) * CFrame.Angles(0, bodyYaw, 0)
 
-		-- 2. Наклон корпуса (Pitch + Lean в RootJoint) и шеи (Neck)
 		local torsoPitch = pitch * TORSO_PITCH_SHARE
 		local neckPitch = pitch * NECK_PITCH_SHARE
 		rootJoint.C0 = originalRootC0 * CFrame.Angles(-torsoPitch, leanAngle, 0)
@@ -402,7 +392,6 @@ local function init()
 		character:SetAttribute("AimPitch", pitch)
 		character:SetAttribute("AimYaw", 0)
 
-		-- 3. Точка крепления камеры (чуть выше и дальше от плеча для чистого обзора)
 		local headAnchorPos = hrp.Position + Vector3.new(0, 1.5, 0)
 		local headAimFrame = CFrame.new(headAnchorPos) * CFrame.fromOrientation(pitch, bodyYaw, 0)
 		local leanOffset = Vector3.new(
@@ -414,7 +403,6 @@ local function init()
 			+ leanOffset
 			+ bobOffset
 		local desiredWorldPos = (headAimFrame * CFrame.new(localCamOffset)).Position
-		-- Защита от проваливания камеры сквозь стены в CQB
 		local rayDirection = desiredWorldPos - headAnchorPos
 		local finalPos = desiredWorldPos
 		if rayDirection.Magnitude > 0.001 then
@@ -425,14 +413,11 @@ local function init()
 				finalPos = headAnchorPos + rayDirection.Unit * distance
 			end
 		end
-		-- 4. Ориентация камеры
 		local totalPitch = pitch + camRecoilPitch
 		local totalRoll = -leanAngle + camRecoilRoll
 		local stabilizedRot = CFrame.fromOrientation(totalPitch, bodyYaw, totalRoll)
 		camera.CFrame = CFrame.new(finalPos) * stabilizedRot
 		camera.Focus = camera.CFrame * CFrame.new(0, 0, -12)
-		-- 5. Скрываем мировые Head / Arms / Tool (они рендерятся через ViewModelController),
-		-- оставляя видимыми Torso и ноги при взгляде вниз
 		for _, part in ipairs(parts) do
 			if part == hrp then
 				continue

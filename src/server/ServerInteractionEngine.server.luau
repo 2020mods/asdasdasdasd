@@ -1,6 +1,5 @@
 --!strict
--- ServerInteractionEngine: единый серверный обработчик взаимодействий, оружия, сидений/катсцен и протокола QPC.
--- Расположение: ServerScriptService > ServerInteractionEngine
+-- Server-authoritative interactions, combat, cutscenes, and QPC relay.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -18,7 +17,6 @@ local serverEventsFolder = ServerStorage:WaitForChild("Events")
 local interactionTriggered = serverEventsFolder:WaitForChild("InteractionTriggered") :: BindableEvent
 local weaponsFolder = ServerStorage:WaitForChild("Weapons")
 
--- RemoteEvent для ретрансляции жестов QPC всем клиентам
 local gestureCommEvent = eventsFolder:FindFirstChild("GestureComm") :: RemoteEvent?
 if not gestureCommEvent then
 	local created = Instance.new("RemoteEvent")
@@ -27,7 +25,6 @@ if not gestureCommEvent then
 	gestureCommEvent = created
 end
 
--- RemoteEvent для запуска универсальных катсцен на клиенте
 local playCutsceneEvent = eventsFolder:FindFirstChild("PlayCutscene") :: RemoteEvent?
 if not playCutsceneEvent then
 	local createdCutscene = Instance.new("RemoteEvent")
@@ -36,7 +33,6 @@ if not playCutsceneEvent then
 	playCutsceneEvent = createdCutscene
 end
 
--- BindableEvent для передачи проверенных сигналов QPC серверным ИИ-напарникам (UNIT-02 и др.)
 local qpcServerRelay = serverEventsFolder:FindFirstChild("QPCCommandRelay") :: BindableEvent?
 if not qpcServerRelay then
 	local createdRelay = Instance.new("BindableEvent")
@@ -162,7 +158,6 @@ local function getSubjectAttribute(subject: Instance, hitPart: BasePart?, attrNa
 	return nil
 end
 
--- Гарантированная высадка персонажа с сиденья с удалением SeatWeld
 local function ejectPlayerFromSeat(player: Player, savedSpeed: number?)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -330,7 +325,6 @@ handlers.TV = function(_, subject)
 	subject:SetAttribute("IsOn", not subject:GetAttribute("IsOn"))
 end
 
--- Универсальный обработчик сидений (читает Interactable, IsCutscene, CanMove, CutsceneId)
 handlers.Seat = function(player, subject, hitPart)
 	if activeScenes[player] or lockedInCutscene[player] then
 		return
@@ -361,7 +355,6 @@ handlers.Seat = function(player, subject, hitPart)
 	local canMove = if canMoveAttr == nil then true else (canMoveAttr == true)
 	local cutsceneId = tostring(getSubjectAttribute(subject, hitPart, "CutsceneId") or "Default")
 
-	-- Телепортируем игрока прямо на сиденье и сажаем
 	hrp.AssemblyLinearVelocity = Vector3.zero
 	hrp.CFrame = seat.CFrame * CFrame.new(0, 1.35, 0)
 

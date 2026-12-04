@@ -1,4 +1,5 @@
 --!strict
+-- Helmet-mounted tactical flashlight with wall-aware range adjustment.
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -10,15 +11,13 @@ local head = character:WaitForChild("Head") :: BasePart
 local humanoid = character:WaitForChild("Humanoid") :: Humanoid
 
 -- ============================================================================
--- НАСТРОЙКИ ТАКТИЧЕСКОГО НАШЛЕМНОГО ФОНАРИКА (Сбалансированный луч от головы)
 -- ============================================================================
 local TOGGLE_KEY = Enum.KeyCode.T
 local TARGET_BRIGHTNESS = 3.6
-local BEAM_ANGLE = 42 -- Полноценный тактический конус (не точка и не прожектор)
-local MAX_BEAM_RANGE = 28 -- Комфортная CQB-дальность для помещений и коридоров
+local BEAM_ANGLE = 42
+local MAX_BEAM_RANGE = 28
 local LIGHT_COLOR = Color3.fromRGB(245, 247, 255)
 
--- Точка выхода луча строго на правом виске шлема
 local HELMET_MOUNT_OFFSET = Vector3.new(0.55, 0.15, -0.35)
 local MIN_WALL_RANGE = 1.8
 
@@ -54,7 +53,6 @@ local function setupHelmetLight()
 	helmetSpotLight.Parent = flashlightAttachment
 end
 
--- Проверяем стену/дверь прямо по курсу луча, игнорируя невидимые триггеры и пол/потолок
 local function getWallDistance(origin: Vector3, dir: Vector3, maxDist: number): number?
 	local currentOrigin = origin
 	local remaining = maxDist
@@ -76,7 +74,6 @@ local function getWallDistance(origin: Vector3, dir: Vector3, maxDist: number): 
 			continue
 		end
 
-		-- Не обрезаем луч об пол или потолок при взгляде вниз/вверх
 		if math.abs(hit.Normal.Y) > 0.65 then
 			return nil
 		end

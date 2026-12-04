@@ -1,4 +1,5 @@
 --!strict
+-- Main menu, map selection, transitions, and settings access.
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local TeleportService = game:GetService("TeleportService")
@@ -10,7 +11,6 @@ local Shop = require(script.Parent:WaitForChild("Shop"))
 local MainMenu = {}
 
 -- ============================================================================
--- НАСТРОЙКИ РЕЖИМА (Лобби vs Карта)
 -- ============================================================================
 local IS_LOBBY_PLACE = true
 
@@ -20,28 +20,26 @@ local MAPS: { { id: string, placeId: number, title: string, desc: string } } = {
 }
 
 -- ============================================================================
--- НАСТРОЙКИ ЗВУКОВ И МУЗЫКИ (Вставь сюда свои rbxassetid://...)
 -- ============================================================================
-local MENU_MUSIC_ID = "rbxassetid://9043359885" -- Фоновая музыка главного меню
+local MENU_MUSIC_ID = "rbxassetid://9043359885"
 local MENU_MUSIC_VOLUME = 0.45
 
-local BUTTON_CLICK_SOUND_ID = "rbxassetid://14627629619" -- Звук нажатия на кнопку
-local BUTTON_HOVER_SOUND_ID = "rbxassetid://121708871485675" -- Звук наведения на кнопку (оставь 0, если не нужен)
+local BUTTON_CLICK_SOUND_ID = "rbxassetid://14627629619"
+local BUTTON_HOVER_SOUND_ID = "rbxassetid://121708871485675"
 local UI_SOUND_VOLUME = 0.6
 
-local MAP_START_SOUND_ID = "rbxassetid://0" -- Звук на чёрном экране перед запуском Setup
+local MAP_START_SOUND_ID = "rbxassetid://0"
 local MAP_START_SOUND_VOLUME = 0.75
-local MAP_START_BLACKOUT_TIME = 1.6 -- Длительность чёрного экрана (сек), если звук короче или не указан
-local SHOP_BLACKOUT_TIME = 0.5 -- Длительность чёрного экрана при переходе в Shop
+local MAP_START_BLACKOUT_TIME = 1.6
+local SHOP_BLACKOUT_TIME = 0.5
 
 -- ============================================================================
--- НАСТРОЙКИ СПРАЙТОВ И ТАЙМЕРОВ
 -- ============================================================================
 local BACKGROUND_IMAGES: { string } = {
 	"rbxassetid://113138578360963",
 	"rbxassetid://113138578360963",
 }
-local BG_SWITCH_INTERVAL = 2.0 -- Резкая смена фона раз в 2 секунды
+local BG_SWITCH_INTERVAL = 2.0
 
 local HEAD_SPRITES: { string } = {
 	"rbxassetid://88710939062257",
@@ -49,15 +47,13 @@ local HEAD_SPRITES: { string } = {
 	"rbxassetid://132777923434408",
 	"rbxassetid://93823768417637",
 }
-local HEAD_SWITCH_INTERVAL = 2.5 -- Резкая смена спрайта головы раз в 2.5 секунды
+local HEAD_SWITCH_INTERVAL = 2.5
 
--- Покадровое появление кнопок (ровно 1 секунда, дискретные шаги)
 local BUTTON_SLIDE_DURATION = 1.0
 local BUTTON_STEP_COUNT = 8
 
--- Независимое дёрганное смещение элементов вокруг их центра
-local JITTER_INTERVAL = 0.8 -- Раз в 0.8 секунды
-local JITTER_MAX_PIXELS = 3 -- Не дальше 3 пикселей от центра
+local JITTER_INTERVAL = 0.8
+local JITTER_MAX_PIXELS = 3
 
 local BLACK = Color3.new(0, 0, 0)
 local WHITE = Color3.new(1, 1, 1)
@@ -138,7 +134,6 @@ function MainMenu.Run(player: Player)
 	UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 	UserInputService.MouseIconEnabled = true
 
-	-- Запускаем фоновую музыку меню
 	local bgMusic: Sound? = nil
 	if isValidAssetId(MENU_MUSIC_ID) then
 		local music = Instance.new("Sound")
@@ -158,7 +153,6 @@ function MainMenu.Run(player: Player)
 	gui.DisplayOrder = 110
 	gui.Parent = playerGui
 
-	-- Список элементов с независимым дёрганием вокруг своего центра
 	type JitterNode = {
 		element: GuiObject,
 		basePos: UDim2,
@@ -179,7 +173,6 @@ function MainMenu.Run(player: Player)
 	end
 
 	-- ========================================================================
-	-- 1. ФОН ИЗ СТАТИЧНЫХ КАРТИНОК (резкая смена раз в 2 сек)
 	-- ========================================================================
 	local bgImage = Instance.new("ImageLabel")
 	bgImage.Name = "BackgroundSlideshow"
@@ -192,7 +185,6 @@ function MainMenu.Run(player: Player)
 	bgImage.Parent = gui
 
 	-- ========================================================================
-	-- 2. ВЕРХНЯЯ ПЛАШКА ЗАГОЛОВКА (опущена ниже системных иконок Roblox)
 	-- ========================================================================
 	local headerBasePos = UDim2.fromScale(0.015, 0.085)
 	local headerBox = Instance.new("Frame")
@@ -238,7 +230,6 @@ function MainMenu.Run(player: Player)
 	authorLabel.Parent = headerBox
 
 	-- ========================================================================
-	-- 3. ПРАВЫЙ БЛОК С ГОЛОВОЙ (спрайт меняется каждые 2.5 секунды)
 	-- ========================================================================
 	local headBasePos = UDim2.fromScale(0.955, 0.28)
 	local headBox = Instance.new("Frame")
@@ -270,7 +261,6 @@ function MainMenu.Run(player: Player)
 	headSprite.Parent = headBox
 
 	-- ========================================================================
-	-- 4. ЛЕВЫЙ БЛОК КНОПОК (покадровый выезд за 1 секунду + дёргание)
 	-- ========================================================================
 	local menuBasePos = UDim2.fromScale(0.025, 0.40)
 	local menuPanel = Instance.new("Frame")
@@ -347,13 +337,11 @@ function MainMenu.Run(player: Player)
 		end
 		table.clear(connections)
 		table.clear(jitterNodes)
-		-- Останавливаем фоновую музыку меню
 		if bgMusic then
 			bgMusic:Stop()
 			bgMusic:Destroy()
 			bgMusic = nil
 		end
-		-- Чёрный экран перехода перед появлением Setup
 		local blackout = Instance.new("Frame")
 		blackout.Name = "BlackoutTransition"
 		blackout.Size = UDim2.fromScale(1, 1)
@@ -363,7 +351,6 @@ function MainMenu.Run(player: Player)
 		blackout.BorderSizePixel = 0
 		blackout.ZIndex = 100
 		blackout.Parent = gui
-		-- Звук перехода на чёрном экране
 		local startSound = playOneShotSound(MAP_START_SOUND_ID, MAP_START_SOUND_VOLUME)
 		if startSound then
 			local waitStart = os.clock()
@@ -580,7 +567,6 @@ function MainMenu.Run(player: Player)
 		})
 	end
 	-- ========================================================================
-	-- 5. ЕДИНЫЙ ЦИКЛ ТАЙМЕРОВ (фон 2.0с, голова 2.5с, выезд 1.0с, дёргание 0.8с)
 	-- ========================================================================
 	local elapsed = 0
 	local bgTimer = 0

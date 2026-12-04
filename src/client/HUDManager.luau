@@ -1,4 +1,5 @@
 --!strict
+-- Character status monitor and contextual HUD rendering.
 -- Telemetry HUD, sin-themed semi-transparent interaction prompt with proximity fade, and redesigned head bio-monitor (GHOST / FEAR / EGO).
 
 local TweenService = game:GetService("TweenService")
@@ -30,7 +31,6 @@ export type CharacterProfile = {
 }
 
 -- ============================================================================
--- 1. СТИЛИ КОНТЕКСТНОГО ИНТЕРФЕЙСА ПО ГРЕХУ (полупрозрачные плашки)
 -- ============================================================================
 local SIN_THEMES: { [SinTheme]: SinThemeStyle } = {
 	DESPAIR = {
@@ -63,7 +63,6 @@ local NEAR_FADE_START = 4.5
 local NEAR_FADE_END = 2.0
 
 -- ============================================================================
--- 2. ПРОФИЛИ ПЕРСОНАЖЕЙ (привязка SIN_THEME + наборы спрайтов головы)
 -- ============================================================================
 local ORG_ICON = "rbxassetid://93823768417637"
 
@@ -423,7 +422,6 @@ local function setupBioMonitor(
 	container.BackgroundTransparency = 0
 	container.BorderSizePixel = 0
 	container.Parent = parentGui
-	-- Верхняя белая плашка на всю ширину
 	local topWhiteBar = Instance.new("Frame")
 	topWhiteBar.Name = "TopStatusBar"
 	topWhiteBar.Position = UDim2.fromOffset(0, 0)
@@ -446,7 +444,6 @@ local function setupBioMonitor(
 	alertLabel.TextXAlignment = Enum.TextXAlignment.Right
 	alertLabel.TextYAlignment = Enum.TextYAlignment.Center
 	applyTextConstraint(alertLabel, 11, 16)
-	-- Нижняя чёрная область с портретом головы, вертикальным позывным справа и HP в правом нижнем углу
 	local bodyArea = Instance.new("Frame")
 	bodyArea.Name = "BioBodyArea"
 	bodyArea.Position = UDim2.fromOffset(0, 26)
@@ -466,7 +463,6 @@ local function setupBioMonitor(
 	headImage.ResampleMode = Enum.ResamplerMode.Pixelated
 	headImage.Image = activeProfile.HeadSprites.NORMAL[1]
 	headImage.Parent = bodyArea
-	-- Вертикальный позывной в правой пустой области над HP (G\nH\nO\nS\nT)
 	local callsignColumnLabel = makeLabel(UDim2.fromOffset(64, 116), UDim2.new(1, -10, 0, 10), bodyArea)
 	callsignColumnLabel.Name = "VerticalCallsignLabel"
 	callsignColumnLabel.AnchorPoint = Vector2.new(1, 0)
@@ -476,7 +472,6 @@ local function setupBioMonitor(
 	callsignColumnLabel.TextYAlignment = Enum.TextYAlignment.Center
 	callsignColumnLabel.LineHeight = 1.05
 	applyTextConstraint(callsignColumnLabel, 12, 18)
-	-- Плашка "HP X%" в правом нижнем углу
 	local hpLabel = makeLabel(UDim2.fromOffset(82, 24), UDim2.new(1, -8, 1, -6), bodyArea)
 	hpLabel.Name = "HpPercentLabel"
 	hpLabel.AnchorPoint = Vector2.new(1, 1)
@@ -620,7 +615,6 @@ local function setupBioMonitor(
 				end
 			end
 		end
-		-- Эффект подёргивания контекстной плашки для темы ENVY
 		if contextUI and contextUI.Enabled and contextBox then
 			local jitter = activeSinStyle.JitterPx
 			if jitter > 0 then
@@ -759,7 +753,6 @@ function HUDManager.Init(player: Player)
 	table.insert(connections, player.CharacterAdded:Connect(function(newChar)
 		setupBioMonitor(gui, player, newChar, nameValue)
 	end))
-	-- Полупрозрачный контекстный интерфейс взаимодействия, управляемый через SIN_THEME (DESPAIR / ENVY / GREED)
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = "ContextInteractionUI"
 	billboard.Size = UDim2.fromOffset(220, 44)

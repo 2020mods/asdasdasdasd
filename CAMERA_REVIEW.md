@@ -1,60 +1,54 @@
-> Исторический отчёт первого прохода камеры. Часть перечисленных здесь проблем уже исправлена; актуальное состояние, установка и ограничения — в CORE_REVIEW.md.
+# Helmet camera review
 
-# Нашлемная камера и первичная проверка проекта
+Historical notes from the initial camera pass. See [CORE_REVIEW.md](CORE_REVIEW.md) for current integration, installation requirements, and remaining limitations.
 
-## Объём и источники
+## Scope and references
 
-Изменён только `src/characterScripts/HelmetCamTracker.client.luau`. Это адаптация существующей камеры, не копия исходников HELLMET и не подтверждённое совпадение 1:1.
+The initial pass changed `src/characterScripts/HelmetCamTracker.client.luau`. It adapts the existing camera; it is not HELLMET source code or a verified one-to-one recreation.
 
-Открытые описания управления:
-- https://hellmet.miraheze.org/Controls — Q/E: смена стороны, удержание: наклон
-- https://hellmet-roblox.fandom.com/wiki/Controls — Q/E, aim, sprint, slow walk
-- https://bloxscape.com/games/hellmet — описание медленного тактического геймплея
+Public control descriptions:
 
-Видео не просматривалось, оригинальная игра не запускалась. Источники не устанавливают точные offsets, углы, FOV или кривые отдачи. Существующие значения проекта сохранены, а не представлены как измеренные параметры оригинала.
+- https://hellmet.miraheze.org/Controls - Q/E side switching and hold-to-lean controls.
+- https://hellmet-roblox.fandom.com/wiki/Controls - aiming, sprinting, slow walking, and camera controls.
+- https://bloxscape.com/games/hellmet - methodical tactical gameplay description.
 
-## Изменения камеры
+The original game was not run and video footage was not analyzed. These references do not establish exact camera offsets, angles, FOV, or recoil curves. Existing project values were preserved rather than presented as measurements of the original game.
 
-- Сохранены мгновенная смена плеча Q/E, задержка удержания 0.14 с, линейный наклон 18°, посадка (1.28, 0.48, -0.12), FOV 94, распределение pitch 25/75, ViewModel и атрибуты интеграции.
-- CustomSensitivity и CustomFOV: начальное чтение, подписки на изменения, проверка числа/NaN/бесконечности, ограничение безопасным диапазоном.
-- Input мыши и Q/E больше не меняет скрытое направление во время катсцены, ввода текста или потери фокуса окна.
-- Удержания сбрасываются при смене состояния меню/катсцен и потере фокуса.
-- После катсцены yaw синхронизируется с телом, чтобы не перезаписать поворот после серверного перемещения.
-- Collision: Spherecast вместо одиночного луча; исключены персонаж и текущая камера с ViewModel; учитываются физически коллизионные поверхности. Положение центра ограничивается расстоянием sweep, без нормализации нулевого вектора.
-- Обновляется Camera.Focus для Scriptable-камеры.
-- Затухание отдачи экспоненциальное, с меньшей зависимостью от FPS.
-- Замена CurrentCamera больше не оставляет tracker привязанным к старому объекту.
-- Cleanup вызывается при уничтожении/удалении персонажа; восстанавливаются AutoRotate, тип камеры, FOV и MouseBehavior, если камера не принадлежит катсцене.
-- Старая отметка выстрела при инициализации больше не создаёт ложный новый импульс отдачи.
+## Camera changes
 
-Spherecast не решает начальное пересечение объёма со стеной. Спавн внутри геометрии и очень узкие проходы требуют отдельной проверки в Studio. Минимальный радиус 0.18 — инженерный выбор, не измерение HELLMET.
+- Preserved immediate Q/E shoulder switching, the 0.14-second hold delay, linear 18-degree lean, shoulder offset `(1.28, 0.48, -0.12)`, default FOV 94, 25/75 body/neck pitch split, ViewModel integration, and attribute names.
+- Added initial reads and change subscriptions for CustomSensitivity and CustomFOV, including type, NaN, infinity, and range validation.
+- Mouse/Q/E input no longer changes hidden aim during cutscenes, text entry, or window focus loss.
+- Held lean keys reset on menu/scene transitions and focus loss.
+- Yaw resynchronizes with the character after a scene to avoid overwriting a server-applied turn.
+- Replaced a single collision ray with a Spherecast. Character and camera/ViewModel are excluded; collidable surfaces are respected. Camera position uses sweep distance without normalizing a zero vector.
+- Updated Camera.Focus for the Scriptable camera.
+- Made recoil decay exponential to reduce frame-rate dependence.
+- Added CurrentCamera replacement handling and explicit cleanup on character removal/destruction.
+- Cleanup restores AutoRotate, camera type, FOV, and MouseBehavior unless a scene owns the camera.
+- Initialization reads the existing shot timestamp to avoid replaying a stale recoil impulse.
 
-## Найдено вне камеры (пока не изменено)
+Spherecast does not detect geometry already overlapping its initial volume. Spawns inside geometry and very narrow passages still require Studio testing. The 0.18 collision radius is an engineering choice, not a measured HELLMET parameter.
 
-Это первичный статический просмотр структуры и ключевых интеграций, не полный аудит всех 9700+ строк и не результаты игрового тестирования.
+## Findings and subsequent integration
 
-1. **Конкурирующие системы анимаций.** `LocalAnimationOverrider.client.luau:41` задаёт locomotion-трекам приоритет Action; `MovementSystem.luau:62` использует Movement. Обе системы запускаются независимо. Action перекрывает Movement на общих суставах; влияние на жесты зависит от каналов загруженных animation assets. В `ClientGameplayManager.client.luau:71–75` для трёх режимов назначен один animation asset. Нужен единый владелец locomotion и проверка ключей плеч в анимациях.
-2. **Жизненный цикл LocalAnimationOverrider.** Файл находится в StarterCharacterScripts, но сам подписывается на CharacterAdded (строка 100), а RenderStepped (111) не отключается явно. Смешаны модель per-character и persistent-controller; возможны повторные обработчики при респавне. Нужно привязать к script.Parent и добавить явную очистку.
-3. **Громкость не является общей.** `Setup.luau:186–192` меняет только существующие SoundGroup внутри SoundService. В src нет назначения Sound.SoundGroup; звуки вне групп, новые группы и восстановление MasterVolume этим не покрываются. Реальные объекты плейса в Git отсутствуют, поэтому маршрутизацию аудио нужно проверить в Studio.
-4. **Непроверенное завершение катсцены.** `ServerInteractionEngine.server.luau:483–488`: клиентский CutsceneFinished без проверки активной сцены вызывает ejectPlayerFromSeat. Повторный/поддельный вызов может выбросить игрока с обычного Seat. Проверять серверное состояние и одноразовый идентификатор сцены.
-5. **Дистанции QPC не проверяются на сервере.** `ServerInteractionEngine.server.luau:506–520` проверяет конечность targetPos и существование targetUnit, но не расстояние/видимость/принадлежность отряду. FireAllClients рассылает всем. Нельзя доверять клиентскому радиусу для передачи команд AI через QPCCommandRelay. Требуется серверная валидация.
-6. **Спецификация QPC и код расходятся.** В Config: фразы с пунктуацией, дополнительные ответы и длительности 0.20/0.46/0.24; в приложенной спецификации — другие фразы и тайминги. Это несоответствие требованиям, а не доказанное нарушение правил Roblox: актуальные правила платформы здесь не проверялись.
-7. **AI отсутствует.** Все четыре behavior и AIDebugBrain — ROJO_PLACEHOLDER. Для проверки нужен реальный код из Studio.
-8. **Карта Rojo отсутствует.** В текущем checkout нет упомянутых во вложении default.project.json и import.bat; README содержит только заголовок. Проверить размещение скриптов/сборку плейса по Git сейчас нельзя.
+The original review identified competing locomotion tracks, missing animation-controller cleanup, incomplete master-volume routing, unvalidated scene completion, unrestricted QPC target/broadcast handling, differences between the preset specification and implementation, missing AI implementations, and absent Rojo configuration.
 
-## Проверки и ограничения
+Several findings were addressed in the later core integration pass. The current status is documented in CORE_REVIEW.md; this historical list is not a list of unresolved issues.
 
-- `git diff --check`: успешно.
-- Roblox Studio в среде нет; игровой запуск, R6-анимации, ощущения камеры и физика не проверены.
-- Попытка скачать официальный luau-compile из GitHub Releases не удалась на TLS/redirect. Компиляция и полная проверка типов не выполнены. Зависимости в репозиторий не добавлены.
+## Validation boundaries
 
-## Чек-лист Roblox Studio
+The original camera pass passed `git diff --check`, but the native Luau compiler download failed. Later regression tooling compiles the syntax of all current Luau sources through luau-web; this is not full Roblox type checking or a Studio run.
 
-1. Q/E: короткое нажатие меняет плечо мгновенно; удержание включает плавный линейный наклон; отпускание возвращает наклон, сохраняя плечо. Проверить обе клавиши одновременно.
-2. Проверить default/все presets sensitivity и FOV, изменение во время движения и возврат к fallback при удалении атрибута; некорректный тип/NaN не должен ломать CFrame.
-3. Удержать Q, открыть настройки/TAB/C, отпустить Q; закрыть меню — наклон не должен залипнуть. Повторить с Alt-Tab и TextBox.
-4. Катсцена: вращение мышью не должно менять скрытый yaw; выход с серверным поворотом/перемещением не разворачивает тело обратно.
-5. Пройти возле дверной рамы, стены, углов и союзника на обоих плечах с наклоном, на FOV 86/94/102/110. Проверить декоративные CanCollide=false поверхности и начальное пересечение стены.
-6. Стрельба/point-shooting/жесты: правая рука и мировой ViewModel согласованы, луч выстрела и пинги попадают туда, куда направлена камера.
-7. 30/60/144 FPS: сравнить затухание отдачи и линейный наклон. Headbob сохранён, а не откалиброван по видеозаписи оригинала.
-8. Смерть, 5 респавнов, выход в главное меню, замена CurrentCamera: нет ошибок Output, старых bindings и зависшего AutoRotate.
+Roblox Studio is not available in this environment. Actual R6 animation, physics, asset permissions, and camera feel remain unverified.
+
+## Studio checks
+
+1. Tap Q/E to switch shoulders immediately; hold to lean linearly; release to return upright without changing shoulders. Test both keys together.
+2. Exercise all sensitivity/FOV presets, attribute removal, and invalid values. CFrame must remain valid.
+3. Hold Q, open settings/TAB/C, release Q, and close the menu. Repeat with Alt-Tab and TextBox focus; lean must not remain stuck.
+4. Move the mouse during a scene and exit after a server-side turn or teleport. Hidden yaw must not accumulate or turn the body back.
+5. Walk along doors, walls, corners, and allies on both shoulders at FOV 86/94/102/110. Test non-collidable decoration and initial wall overlap.
+6. Check shooting, point-shooting, and gestures: viewmodel poses, shot direction, and target pings must remain consistent.
+7. Compare recoil decay and lean at 30/60/144 FPS. Existing headbob was preserved, not calibrated against original-game footage.
+8. Test death, five respawns, return to the main menu, and CurrentCamera replacement. Check Output, render bindings, and AutoRotate restoration.

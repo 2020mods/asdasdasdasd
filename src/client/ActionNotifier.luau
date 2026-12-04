@@ -1,4 +1,5 @@
 --!strict
+-- Action banners, mission objectives, and world-space instructor hints.
 -- Tactical Terminal Notifier:
 -- 1. Bottom-right frame-by-frame action banner (Push)
 -- 2. Top-left mission objectives tracker (SetObjective / CompleteObjective / RemoveObjective)
@@ -12,7 +13,6 @@ local Workspace = game:GetService("Workspace")
 local ActionNotifier = {}
 
 -- ============================================================================
--- НАСТРОЙКИ ВИЗУАЛА И ТАЙМЕРОВ (1-битный монохром #000000 / #FFFFFF)
 -- ============================================================================
 local HOLD_DURATION = 3.4
 local STEP_COUNT = 6
@@ -44,11 +44,11 @@ export type InstructorHintOptions = {
 	Adornee: BasePart | Model,
 	Text: string,
 	SubText: string?,
-	IconType: string?, -- "Alert" | "Door" | "Item" | "Objective" или rbxassetid://...
-	MaxDistance: number?, -- Максимальная дистанция видимости (по умолчанию 120)
-	HideWithinDistance: number?, -- Скрыть, когда игрок подошёл ближе (в стиле L4D)
-	Duration: number?, -- Автоудаление через N секунд (если nil — висит до RemoveInstructorHint)
-	ShowDistance: boolean?, -- Показывать ли дистанцию в метрах [12m]
+	IconType: string?,
+	MaxDistance: number?,
+	HideWithinDistance: number?,
+	Duration: number?,
+	ShowDistance: boolean?,
 }
 
 type ObjectiveEntry = {
@@ -101,7 +101,6 @@ local function addSharpBorder(parent: GuiObject, color: Color3?): UIStroke
 end
 
 -- ============================================================================
--- 1. НИЖНИЙ ПРАВЫЙ БАННЕР ДЕЙСТВИЙ (Push)
 -- ============================================================================
 function ActionNotifier.Push(actionText: string)
 	if not (bannerBox and bannerLabel) then
@@ -143,7 +142,6 @@ function ActionNotifier.Push(actionText: string)
 end
 
 -- ============================================================================
--- 2. ТРЕКЕР ЦЕЛЕЙ ЗАДАНИЯ (Лямбда-терминал в левом верхнем углу)
 -- ============================================================================
 local function refreshObjectivesLayout()
 	if not objectivesPanel then
@@ -285,7 +283,6 @@ function ActionNotifier.ClearObjectives()
 end
 
 -- ============================================================================
--- 3. L4D INSTRUCTOR HINTS (3D-маркеры предметов и подсказок в мире)
 -- ============================================================================
 local function resolveAdorneePart(inst: Instance): BasePart?
 	if inst:IsA("BasePart") then
@@ -328,7 +325,7 @@ function ActionNotifier.AddInstructorHint(options: InstructorHintOptions)
 
 	local targetPart = resolveAdorneePart(options.Adornee)
 	if not targetPart then
-		warn("[ActionNotifier] AddInstructorHint: не найден BasePart для " .. tostring(options.Id))
+		warn("[ActionNotifier] AddInstructorHint: no BasePart found for " .. tostring(options.Id))
 		return
 	end
 
@@ -401,7 +398,6 @@ function ActionNotifier.ClearInstructorHints()
 	end
 end
 -- ============================================================================
--- АВТО-ОТСЛЕЖИВАНИЕ ПРЕДМЕТОВ ИГРОКА И ИНИЦИАЛИЗАЦИЯ
 -- ============================================================================
 local function isFistsTool(tool: Tool): boolean
 	return tool:GetAttribute("WeaponId") == "Fists" or tool.Name == "Fists"
@@ -486,7 +482,6 @@ function ActionNotifier.Init(player: Player)
 	screenGui.DisplayOrder = 25
 	screenGui.Parent = playerGui
 	gui = screenGui
-	-- 1. Нижний правый баннер
 	local box = Instance.new("Frame")
 	box.Name = "ActionBanner"
 	box.AnchorPoint = Vector2.new(1, 1)
@@ -512,7 +507,6 @@ function ActionNotifier.Init(player: Player)
 	applyTextConstraint(label, 12, 18)
 	label.Parent = box
 	bannerLabel = label
-	-- 2. Левый верхний трекер целей миссии
 	local objPanel = Instance.new("Frame")
 	objPanel.Name = "ObjectivesPanel"
 	objPanel.Position = UDim2.fromOffset(16, 68)
@@ -542,7 +536,6 @@ function ActionNotifier.Init(player: Player)
 	objHeader.Parent = objPanel
 	addSharpBorder(objHeader, WHITE)
 	objectivesHeader = objHeader
-	-- Покадровый цикл обновления дистанций и времени жизни для L4D Instructor Hints
 	table.insert(connections, RunService.RenderStepped:Connect(function()
 		local cam = Workspace.CurrentCamera
 		local camPos = if cam then cam.CFrame.Position else Vector3.zero
@@ -586,7 +579,6 @@ function ActionNotifier.Init(player: Player)
 		bindBackpack(newBp)
 		bindCharacter(newChar)
 	end))
-	-- Единый канал событий с сервера (ActionNotify RemoteEvent)
 	local eventsFolder = ReplicatedStorage:FindFirstChild("Events")
 	if eventsFolder then
 		local notifyEvent = eventsFolder:FindFirstChild("ActionNotify")

@@ -1,0 +1,197 @@
+{
+  "description": "Source organization only; Studio hierarchy is intentionally unchanged. Not a Rojo project.",
+  "scripts": [
+    {
+      "source": "src/ai/behaviors/ALLY_COMMS.server.luau",
+      "destination": null,
+      "kind": "Script",
+      "placeholder": true
+    },
+    {
+      "source": "src/ai/behaviors/ALLY_EXEC.server.luau",
+      "destination": null,
+      "kind": "Script",
+      "placeholder": true
+    },
+    {
+      "source": "src/ai/behaviors/ENEMY_COMBAT.server.luau",
+      "destination": null,
+      "kind": "Script",
+      "placeholder": true
+    },
+    {
+      "source": "src/ai/behaviors/ENEMY_PATROL.server.luau",
+      "destination": null,
+      "kind": "Script",
+      "placeholder": true
+    },
+    {
+      "source": "src/ai/brain/AIDebugBrain.server.luau",
+      "destination": null,
+      "kind": "Script",
+      "placeholder": true
+    },
+    {
+      "source": "src/audio/player/MasterVolumeController.client.luau",
+      "destination": "StarterPlayer.StarterPlayerScripts.MasterVolumeController",
+      "kind": "LocalScript",
+      "placeholder": false
+    },
+    {
+      "source": "src/camera/character/CinematicCameraEffects.client.luau",
+      "destination": "StarterPlayer.StarterCharacterScripts.CinematicCameraEffects",
+      "kind": "LocalScript",
+      "placeholder": false
+    },
+    {
+      "source": "src/camera/character/HelmetCamTracker.client.luau",
+      "destination": "StarterPlayer.StarterCharacterScripts.HelmetCamTracker",
+      "kind": "LocalScript",
+      "placeholder": false
+    },
+    {
+      "source": "src/camera/client/CameraManager.luau",
+      "destination": "ReplicatedStorage.Modules.Client.CameraManager",
+      "kind": "ModuleScript",
+      "placeholder": false
+    },
+    {
+      "source": "src/gameplay/client/GameplayController.luau",
+      "destination": "ReplicatedStorage.Modules.Client.GameplayController",
+      "kind": "ModuleScript",
+      "placeholder": false
+    },
+    {
+      "source": "src/gameplay/client/GestureComms.luau",
+      "destination": "ReplicatedStorage.Modules.Client.GestureComms",
+      "kind": "ModuleScript",
+      "placeholder": false
+    },
+    {
+      "source": "src/gameplay/client/SceneManager.luau",
+      "destination": "ReplicatedStorage.Modules.Client.SceneManager",
+      "kind": "ModuleScript",
+      "placeholder": false
+    },
+    {
+      "source": "src/gameplay/player/ClientGameplayManager.client.luau",
+      "destination": "StarterPlayer.StarterPlayerScripts.ClientGameplayManager",
+      "kind": "LocalScript",
+      "placeholder": false
+    },
+    {
+      "source": "src/gameplay/server/CharacterSwitcher.server.luau",
+      "destination": "ServerScriptService.CharacterSwitcher",
+      "kind": "Script",
+      "placeholder": false
+    },
+    {
+      "source": "src/gameplay/server/ServerInteractionEngine.server.luau",
+      "destination": "ServerScriptService.ServerInteractionEngine",
+      "kind": "Script",
+      "placeholder": false
+    },
+    {
+      "source": "src/gameplay/server/TestObjectivesHandler.server.luau",
+      "destination": "ServerScriptService.TestObjectivesHandler",
+      "kind": "Script",
+      "placeholder": false
+    },
+    {
+      "source": "src/physics/character/LocalAnimationOverrider.client.luau",
+      "destination": "StarterPlayer.StarterCharacterScripts.LocalAnimationOverrider",
+      "kind": "LocalScript",
+      "placeholder": false
+    },
+    {
+      "source": "src/physics/client/MovementSystem.luau",
+      "destination": "ReplicatedStorage.Modules.Client.MovementSystem",
+      "kind": "ModuleScript",
+      "placeholder": false
+    },
+    {
+      "source": "src/shared/Config.luau",
+      "destination": "ReplicatedStorage.Modules.Shared.Config",
+      "kind": "ModuleScript",
+      "placeholder": false
+    },
+    {
+      "source": "src/ui/character/MouseUnlockController.client.luau",
+      "destination": "StarterPlayer.StarterCharacterScripts.MouseUnlockController",
+      "kind": "LocalScript",
+      "placeholder": false
+    },
+    {
+      "source": "src/ui/client/ActionNotifier.luau",
+      "destination": "ReplicatedStorage.Modules.Client.ActionNotifier",
+      "kind": "ModuleScript",
+      "placeholder": false
+    },
+    {
+      "source": "src/ui/client/HUDManager.luau",
+      "destination": "ReplicatedStorage.Modules.Client.HUDManager",
+      "kind": "ModuleScript",
+      "placeholder": false
+    },
+    {
+      "source": "src/ui/client/InventoryManager.luau",
+      "destination": "ReplicatedStorage.Modules.Client.InventoryManager",
+      "kind": "ModuleScript",
+      "placeholder": false
+    },
+    {
+      "source": "src/ui/client/MainMenu.luau",
+      "destination": "ReplicatedStorage.Modules.Client.MainMenu",
+      "kind": "ModuleScript",
+      "placeholder": false
+    },
+    {
+      "source": "src/ui/client/Setup.luau",
+      "destination": "ReplicatedStorage.Modules.Client.Setup",
+      "kind": "ModuleScript",
+      "placeholder": false
+    },
+    {
+      "source": "src/ui/client/Shop.luau",
+      "destination": "ReplicatedStorage.Modules.Client.Shop",
+      "kind": "ModuleScript",
+      "placeholder": false
+    },
+    {
+      "source": "src/weapons/character/ViewModelController.client.luau",
+      "destination": "StarterPlayer.StarterCharacterScripts.ViewModelController",
+      "kind": "LocalScript",
+      "placeholder": false
+    },
+    {
+      "source": "src/weapons/fists/FistsClient.client.luau",
+      "destination": "StarterPack.Fists.FistsClient",
+      "kind": "LocalScript",
+      "placeholder": false
+    },
+    {
+      "source": "src/weapons/pistol/HandgunScript.client.luau",
+      "destination": "ServerStorage.Weapons.PistolA1.HandgunScript",
+      "kind": "LocalScript",
+      "placeholder": false
+    },
+    {
+      "source": "src/weapons/pistol/ShootServer.server.luau",
+      "destination": "ServerStorage.Weapons.PistolA1.ShootServer",
+      "kind": "Script",
+      "placeholder": false
+    },
+    {
+      "source": "src/world/character/FlashlightHelmet.client.luau",
+      "destination": "StarterPlayer.StarterCharacterScripts.FlashlightHelmet",
+      "kind": "LocalScript",
+      "placeholder": false
+    },
+    {
+      "source": "src/world/server/environment.server.luau",
+      "destination": "ServerScriptService.environment",
+      "kind": "Script",
+      "placeholder": false
+    }
+  ]
+}

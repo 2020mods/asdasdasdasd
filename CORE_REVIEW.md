@@ -6,16 +6,7 @@ Reviewed on 2026-12-04. ASD Core (ASDC) is an open-source framework for Roblox e
 
 **Deploy these scripts together. The new ServerInteractionEngine is incompatible with older HandgunScript and SceneManager versions.** Old weapon clients do not send the Tool identity and shot sequence. Old scene clients do not send a completion token. Mixed versions can reject shots or leave a scene waiting for its timeout.
 
-| File | Roblox Studio destination |
-| --- | --- |
-| `src/shared/Config.luau` | `ReplicatedStorage.Modules.Shared.Config` |
-| `src/server/ServerInteractionEngine.server.luau` | `ServerScriptService.ServerInteractionEngine` |
-| `HandgunScript.client.luau` | Existing LocalScript inside `ServerStorage.Weapons.PistolA1` |
-| `ShootServer.server.luau` | Existing Script inside `ServerStorage.Weapons.PistolA1` |
-| `FistsClient.client.luau` | Existing LocalScript inside `StarterPack.Fists` |
-| `src/client/*.luau` | Matching ModuleScripts in `ReplicatedStorage.Modules.Client` |
-| `src/clientScripts/*.client.luau` | LocalScripts in `StarterPlayer.StarterPlayerScripts` |
-| `src/characterScripts/*.client.luau` | LocalScripts in `StarterPlayer.StarterCharacterScripts` |
+The repository is grouped by subsystem. See [STRUCTURE.md](STRUCTURE.md) for the complete deployment map and `source-layout.json` for machine-readable destinations. **Repository folders do not mirror Roblox containers.** Keep the existing Studio object hierarchy; this change does not alter runtime module paths.
 
 Install **MasterVolumeController** in StarterPlayerScripts. Without it, the updated Setup only stores the volume setting and does not apply master gain.
 
@@ -25,7 +16,7 @@ ShootServer creates a `ServerShotAccepted` **BindableEvent inside the Tool**. Th
 
 Five AI placeholder scripts are excluded from the distribution archive. **Do not overwrite actual Studio AI implementations with placeholders.**
 
-This checkout does not contain `.rbxl/.rbxlx` files, models, animation assets, or `default.project.json`. It is a source bundle, not a verified complete Roblox place or configured Rojo project. Root-level Tool scripts must not be installed in StarterPlayerScripts.
+This checkout does not contain `.rbxl/.rbxlx` files, models, animation assets, or `default.project.json`. It is a source bundle, not a verified complete Roblox place or configured Rojo project. Tool scripts under `src/weapons/pistol/` and `src/weapons/fists/` must not be installed in StarterPlayerScripts.
 
 ## Implemented changes
 
@@ -84,11 +75,11 @@ This checkout does not contain `.rbxl/.rbxlx` files, models, animation assets, o
 - Runtime warnings and documentation use English. Non-English comments were removed and affected modules received concise English descriptions.
 - Inventory name fallback now recognizes English names only: `wedge`, `med`, `heal`, and `stim`. Use the existing `ItemCategory` attribute (`Wedge`, `Medical`, or `Gadget`) for explicit classification independent of item names.
 - `check_language.py` scans working-tree filenames, UTF-8 text, ZIP entry names, archive comments, and nested ZIP contents for Cyrillic characters. It excludes Git internals and generated dependency/cache folders. Git history is not rewritten.
-- The distribution archive is rebuilt from the current source and documentation rather than retaining older text.
+- The distribution archive is rebuilt from the current source and documentation rather than retaining older text. Run `python3 build_distribution.py` from a full checkout to validate the layout and rebuild it.
 
 ## Validation
 
-- Syntax compilation covers **all 32 Luau files**: 29 under src, including five AI placeholders, and three root-level Tool scripts.
+- Syntax compilation covers **all 32 Luau files**: all under src, including five AI placeholders and three Tool scripts.
 - `core-regression.mjs` contains eight mock-based suites: animation ownership, movement, handgun, fists, server combat/QPC, accepted-shot effects, master volume, and scene lifecycle.
 - Coverage includes delayed/stale ammunition acknowledgements, reload acknowledgement, cooldowns, empty magazines, invalid vectors, obstructed origins, Tool identity, charge timing, block cleanup, scene tokens, fail-closed text filtering, QPC range/cooldown, shell effects on misses, effect budgets, late-created sounds, and cleanup.
 - **These are not Roblox type checks or engine integration tests.** Mocks do not verify physics, replication, live network ordering, asset permissions, animation channels, audio mixing, or visual feel.

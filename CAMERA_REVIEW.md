@@ -4,7 +4,7 @@ Historical notes from the initial camera pass. See [CORE_REVIEW.md](CORE_REVIEW.
 
 ## Scope and references
 
-The initial pass changed `src/characterScripts/HelmetCamTracker.client.luau`. It adapts the existing camera; it is not HELLMET source code or a verified one-to-one recreation.
+The initial pass changed `src/camera/character/HelmetCamTracker.client.luau`. It adapts the existing camera; it is not HELLMET source code or a verified one-to-one recreation.
 
 Public control descriptions:
 
